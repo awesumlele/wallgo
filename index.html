@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Cordon">
-<title>Cordon Wall Game</title>
+<title>Cordon Games</title>
 <style>
 :root {
   color-scheme: dark;
@@ -253,6 +253,29 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .vbtns { display: flex; gap: 8px; }
 .vbtns .btn { flex: 1 1 0; }
 
+/* the two solo puzzles: they use the wall game's board frame, squares, piece and markers, drawn in #psvg */
+#psvg { display: block; width: 100%; height: 100%; }
+.cell.alt { fill: #252a35; }                    /* the light squares of a chessboard */
+.cell.set { fill: rgb(var(--ac) / .13); }       /* a square with a number written in it */
+.cell.given { fill: var(--ink); }               /* the fixed 1 */
+.kline { fill: none; stroke: rgb(var(--ac) / .5); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.pn { fill: var(--ink); font-weight: 700; text-anchor: middle; font-variant-numeric: tabular-nums; }
+.pn.dark { fill: #0c0e12; }
+.ps { fill: var(--dim); font-weight: 700; text-anchor: middle; font-variant-numeric: tabular-nums; }
+.ps.ok { fill: rgb(var(--c3)); }
+.ps.bad { fill: rgb(var(--c1)); }
+.pdg { stroke: var(--dim); stroke-width: 3.5; stroke-linecap: round; }
+.tok .pgl { fill: url(#pgloss); }
+.tok .kn { fill: rgb(12 14 18 / .72); }
+.badge.off { opacity: .45; }
+.sh-set { display: contents; }                  /* a group of setup rows that belongs to one game */
+.nums { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.nums button { height: 44px; padding: 0; background: var(--deck2); border: 1px solid var(--rule); border-radius: 9px; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.nums button.on { background: var(--ink); border-color: var(--ink); color: #0c0e12; }
+.nums button:disabled { opacity: .22; }
+.controls.three .btn:not(.sq) { padding: 0 2px; font-size: clamp(12.5px, 4vw, 17px); }   /* three wide buttons on a narrow phone */
+@media (orientation: landscape) and (max-height: 540px) { .nums { grid-template-columns: repeat(12, minmax(0, 1fr)); } }
+
 @keyframes blink { 50% { opacity: .35; } }
 @keyframes dot { 0%, 60%, 100% { opacity: .25; } 30% { opacity: 1; } }
 @keyframes halo { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
@@ -324,12 +347,24 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
         </defs>
         <g id="gBase"></g><g id="gCells"></g><g id="gPosts"></g><g id="gMarks"></g><g id="gWalls"></g><g id="gToks"></g><g id="gPad"></g>
       </svg>
+      <!-- the puzzles' board. It has its own gradient: one that sits in a hidden svg does not paint. -->
+      <svg id="psvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 718 718" role="img" aria-label="Puzzle board" hidden>
+        <defs>
+          <radialGradient id="pgloss" cx="0.35" cy="0.3" r="0.75">
+            <stop offset="0" stop-color="#fff" stop-opacity="0.55"/>
+            <stop offset="0.5" stop-color="#fff" stop-opacity="0"/>
+            <stop offset="1" stop-color="#000" stop-opacity="0.26"/>
+          </radialGradient>
+        </defs>
+        <g id="pBase"></g><g id="pCells"></g><g id="pMarks"></g><g id="pInk"></g><g id="pTok"></g>
+      </svg>
       <div id="toast" class="toast" aria-hidden="true"></div>
     </div>
   </main>
 
   <footer class="controls">
     <button id="btnUndo" class="btn" type="button" disabled>Undo move</button>
+    <button id="btnAct" class="btn" type="button" hidden></button>
     <button id="btnRandom" class="btn primary" type="button" hidden>Randomize</button>
     <button id="btnResults" class="btn primary" type="button" hidden>Results</button>
     <button id="btnNew" class="btn" type="button">New game</button>
@@ -345,16 +380,26 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
     <div class="sh-head">
       <div>
         <h1 id="menuTitle" class="sh-title">New game</h1>
-        <p class="sh-sub">Build walls, seal off territory, own the most squares.</p>
+        <p id="menuSub" class="sh-sub">Build walls, seal off territory, own the most squares.</p>
       </div>
       <button id="btnBack" class="x" type="button" aria-label="Back to the game" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
     </div>
     <div class="sh-body scrollable">
+    <div id="segGame" class="seg two" role="group" aria-label="Game"></div>
+    <div id="setWalls" class="sh-set">
     <div class="row"><span class="lbl">Rules</span><div id="segRule" class="seg two" role="group" aria-label="Rule set"></div><p id="ruleNote" class="note"></p></div>
     <div class="row"><span class="lbl">Board</span><div id="segSize" class="seg" role="group" aria-label="Board size"></div><p id="sizeNote" class="note"></p></div>
     <div class="row"><span class="lbl">Players</span><div id="segNp" class="seg" role="group" aria-label="Number of players"></div><p class="note">Each player is a human or a bot: easy, medium or hard.</p></div>
     <div id="prows" class="prows"></div>
     <div class="row"><span class="lbl">Timer</span><div id="segTimer" class="seg" role="group" aria-label="Turn timer"></div></div>
+    </div>
+    <div id="setKnight" class="sh-set" hidden>
+    <div class="row"><span class="lbl">Mode</span><div id="segKmode" class="seg" role="group" aria-label="Knight's Tour mode"></div><p id="kmodeNote" class="note"></p></div>
+    <div id="rowKsize" class="row"><span class="lbl">Board</span><div id="segKsize" class="seg" role="group" aria-label="Knight's Tour board"></div><p id="ksizeNote" class="note"></p></div>
+    </div>
+    <div id="setMagic" class="sh-set" hidden>
+    <div class="row"><span class="lbl">Mode</span><div id="segMmode" class="seg" role="group" aria-label="Magic Square mode"></div><p id="mmodeNote" class="note"></p></div>
+    </div>
     </div>
     <button id="btnStart" class="btn primary" type="button">Start game</button>
   </div>
@@ -367,7 +412,23 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
       <button id="btnHelpX" class="x" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
     </div>
     <div class="sh-body scrollable">
-    <ol class="rules">
+    <ol id="helpKnight" class="rules" hidden>
+      <li><span><b>Start.</b> Tap any square to set the knight down.</span></li>
+      <li><span><b>Jump.</b> A knight moves in an L: two squares one way, then one to the side. Tap a glowing square.</span></li>
+      <li><span><b>Once each.</b> Every square has to be visited exactly once. A square the knight has left is closed.</span></li>
+      <li><span><b>Dead end.</b> No glowing square while empty squares remain. In a trial the board is wiped and you start it again. In practice, undo and try another way.</span></li>
+      <li><span><b>Trial.</b> Clear 6×6, 7×7 and 8×8 in a row inside 60 minutes. The clock starts with your first tap and stops while a sheet like this one is open.</span></li>
+      <li><span><b>Tips.</b> Go to the square with the fewest ways out, so corners and edges come first. On 7×7, start on a light square: there are 25 of them and only 24 dark ones.</span></li>
+    </ol>
+    <ol id="helpMagic" class="rules" hidden>
+      <li><span><b>The grid.</b> The 1 sits in the middle of the top row and stays there.</span></li>
+      <li><span><b>Write.</b> Tap an empty square to write the next number. The numbers 2 to 49 go in once each.</span></li>
+      <li><span><b>Change.</b> Tap a number on the grid to pick it back up. Number lets you choose which one to write next.</span></li>
+      <li><span><b>Goal.</b> All 7 rows, all 7 columns and both long diagonals must add up to 175.</span></li>
+      <li><span><b>Trial.</b> You have 60 minutes and no running totals. Check the grid when it is full. In practice every line shows its total at the edge.</span></li>
+      <li><span><b>Method.</b> From the 1, write each next number one square up and one to the right, wrapping round at the edges. If that square is taken, go one square straight down instead.</span></li>
+    </ol>
+    <ol id="helpWalls" class="rules">
       <li><span><b>Move.</b> <span id="hMove"></span></span></li>
       <li><span><b>Build.</b> Tap one side of that piece to build a wall there. Walls never come down.</span></li>
       <li><span><b>Capture.</b> When walls and board edges seal off an area that holds only your pieces, every square inside is yours. Those pieces are locked in.</span></li>
@@ -391,6 +452,16 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
       <button id="btnSetup" class="btn" type="button">Change setup</button>
       <button id="btnView" class="btn" type="button">View board</button>
     </div>
+  </div>
+</div>
+
+<div id="nums" class="scrim" role="dialog" aria-modal="true" aria-labelledby="numsTitle">
+  <div class="sheet">
+    <div class="sh-head">
+      <h2 id="numsTitle" class="sh-title">Pick a number</h2>
+      <button id="btnNumsX" class="x" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    </div>
+    <div class="sh-body scrollable"><div id="numGrid" class="nums"></div></div>
   </div>
 </div>
 
@@ -824,6 +895,113 @@ const E = (function () {
     moveOptions: moveOptions, regionsOf: regionsOf, legalActions: legalActions, doAct: doAct, undoAct: undoAct,
     nextTurn: nextTurn, evalInto: evalInto, val: val, pick: pick, place: place, layout: layout, stuckCells: stuckCells };
 })();
+
+/* Rules for the two solo puzzles: the knight's tour and the magic square. No DOM access here either. */
+const PE = (function () {
+  const KN = [-2, -1, -2, 1, -1, -2, -1, 2, 1, -2, 1, 2, 2, -1, 2, 1];
+
+  /* squares a knight on `cell` can jump to that are not marked in `seen` */
+  function jumps(n, cell, seen) {
+    const r = (cell / n) | 0, c = cell % n, out = [];
+    for (let k = 0; k < 16; k += 2) {
+      const rr = r + KN[k], cc = c + KN[k + 1];
+      if (rr >= 0 && rr < n && cc >= 0 && cc < n && !seen[rr * n + cc]) out.push(rr * n + cc);
+    }
+    return out;
+  }
+  /* is `path` a run of knight jumps over different squares of an n by n board */
+  function validPath(n, path) {
+    if (!Array.isArray(path) || path.length > n * n) return false;
+    const seen = new Uint8Array(n * n);
+    for (let i = 0; i < path.length; i++) {
+      const c = path[i];
+      if (!(c >= 0 && c < n * n) || c !== (c | 0) || seen[c]) return false;
+      if (i && jumps(n, path[i - 1], seen).indexOf(c) < 0) return false;
+      seen[c] = 1;
+    }
+    return true;
+  }
+  /* Finish a tour from the squares already visited: the square with the fewest ways out goes first,
+     and the search backs up when it gets stuck. Returns the whole path, null when no tour is left,
+     or false when the search gave up after `budget` steps. */
+  function finishTour(n, path, budget) {
+    const T = n * n, seen = new Uint8Array(T), out = path.slice(), mid = (n - 1) / 2;
+    for (let i = 0; i < out.length; i++) seen[out[i]] = 1;
+    if (out.length === T) return out;
+    /* a knight changes shade with every jump, so the squares left must split evenly between the shades */
+    const cur = out[out.length - 1], shade = (((cur / n) | 0) + cur % n) & 1;
+    let same = 0, other = 0;
+    for (let i = 0; i < T; i++) if (!seen[i]) { if (((((i / n) | 0) + i % n) & 1) === shade) same++; else other++; }
+    if (other !== Math.ceil((same + other) / 2)) return null;
+    let nodes = 0, gaveUp = false;
+    function go(cell, count) {
+      if (count === T) return true;
+      if (++nodes > budget) { gaveUp = true; return false; }
+      const next = jumps(n, cell, seen), opts = [];
+      for (let k = 0; k < next.length; k++) {
+        const t = next[k], d = jumps(n, t, seen).length;
+        if (!d && count + 1 !== T) return false;               /* that square could never be reached again */
+        opts.push({ t: t, d: d, far: Math.abs(((t / n) | 0) - mid) + Math.abs(t % n - mid) });
+      }
+      opts.sort(function (a, b) { return (a.d - b.d) || (b.far - a.far); });
+      for (let k = 0; k < opts.length; k++) {
+        const t = opts[k].t;
+        seen[t] = 1; out.push(t);
+        if (go(t, count + 1)) return true;
+        seen[t] = 0; out.pop();
+        if (gaveUp) return false;
+      }
+      return false;
+    }
+    if (go(cur, out.length)) return out;
+    return gaveUp ? false : null;
+  }
+
+  /* The order in which 1 to n*n are written by the up-and-right method, starting in the middle of the
+     top row. how[k] says how number k + 1 got to its square: 0 a plain step, 1 it wrapped round an
+     edge, 2 the square was taken so it went straight down. */
+  function siamese(n) {
+    const g = new Int16Array(n * n), order = [], how = [0];
+    let r = 0, c = (n - 1) / 2;
+    for (let k = 1; k <= n * n; k++) {
+      g[r * n + c] = k; order.push(r * n + c);
+      const nr = (r + n - 1) % n, nc = (c + 1) % n;
+      if (g[nr * n + nc]) { how.push(2); r = (r + 1) % n; }
+      else { how.push(r === 0 || c === n - 1 ? 1 : 0); r = nr; c = nc; }
+    }
+    how.pop();
+    return { order: order, how: how };
+  }
+  /* Line totals of a square grid in which 0 means empty. hr, hc, hd: the full rows, columns and
+     diagonals that add up to the target. */
+  function lines(grid, n) {
+    const target = n * (n * n + 1) / 2, rows = [], cols = [], fr = [], fc = [];
+    let d0 = 0, d1 = 0, f0 = true, f1 = true, filled = 0, hr = 0, hc = 0, hd = 0;
+    for (let i = 0; i < n; i++) {
+      let rs = 0, cs = 0, rf = true, cf = true;
+      for (let j = 0; j < n; j++) {
+        const a = grid[i * n + j], b = grid[j * n + i];
+        rs += a; cs += b;
+        if (a) filled++; else rf = false;
+        if (!b) cf = false;
+      }
+      rows.push(rs); cols.push(cs); fr.push(rf); fc.push(cf);
+      if (rf && rs === target) hr++;
+      if (cf && cs === target) hc++;
+      const x = grid[i * n + i], y = grid[i * n + n - 1 - i];
+      d0 += x; d1 += y;
+      if (!x) f0 = false;
+      if (!y) f1 = false;
+    }
+    if (f0 && d0 === target) hd++;
+    if (f1 && d1 === target) hd++;
+    return { target: target, filled: filled, hit: hr + hc + hd, hr: hr, hc: hc, hd: hd,
+      solved: filled === n * n && hr + hc + hd === 2 * n + 2,
+      rows: rows, cols: cols, diag: [d0, d1], fr: fr, fc: fc, fd: [f0, f1] };
+  }
+
+  return { jumps: jumps, validPath: validPath, finishTour: finishTour, siamese: siamese, lines: lines };
+})();
 /*</ENGINE>*/
 
 /* ---------- sound and haptics ---------- */
@@ -920,7 +1098,14 @@ const ICON = {
   lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M7 10V8a5 5 0 0 1 10 0v2h.5a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5v-8A1.5 1.5 0 0 1 6.5 10zm2.2 0h5.6V8a2.8 2.8 0 0 0-5.6 0z"/></svg>',
   son: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15 9a4.2 4.2 0 0 1 0 6M17.6 6.4a8 8 0 0 1 0 11.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
   brk: '<svg viewBox="0 0 24 14" aria-hidden="true"><path d="M0 0h9l-3 7 3 7H0zM24 0h-9l-3 7 3 7h9z"/></svg>',
-  soff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>'
+  soff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  /* puzzle badges: knight, tick, number sign, grid, sum, undo arrow */
+  kn: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 38C13 31 19 28 21 23L14 27 9.5 25 8 21 11 16 19 9 20.5 4 24 8C33 10 38 22 36 38ZM10 38h29v5H10z"/></svg>',
+  ok: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  num: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4l-2 16M17 4l-2 16M4.5 9h16M3.5 15h16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>',
+  grid: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>',
+  sum: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5.5H7l6 6.5-6 6.5h11" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  undo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5L4 9l4.5 4.5M4.5 9H14a5.5 5.5 0 0 1 0 11H9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 };
 
 let cfg = { N: 7, np: 2, types: ['human', 'medium', 'medium', 'medium'], timer: 0, rule: 'classic' };
@@ -1521,8 +1706,8 @@ function tapAt(ux, uy, upx) {
 function setPaused(v) {
   if (PAUSED === v) return;
   PAUSED = v;
-  if (v) { if (pend) clearTimeout(pend.id); pauseTimer(); }
-  else { if (pend) arm(); if (!document.hidden) resumeTimer(); }
+  if (v) { if (pend) clearTimeout(pend.id); pauseTimer(); pcHold(); }
+  else { if (pend) arm(); if (!document.hidden) { resumeTimer(); pcRun(); } }
 }
 function isOpen(id) { return $(id).classList.contains('show'); }
 function openSheet(id) { $(id).classList.add('show'); setPaused(true); }
@@ -1570,6 +1755,11 @@ function mkSeg(host, key, opts, onPick) {
   };
 }
 function buildMenu() {
+  const modes = [{ v: 'trial', label: 'Trial' }, { v: 'practice', label: 'Practice' }, { v: 'watch', label: 'Watch' }];
+  segs.game = mkSeg($('segGame'), 'game', [{ v: 'walls', label: 'Walls' }, { v: 'knight', label: "Knight's Tour" }, { v: 'magic', label: 'Magic Square' }], function (v) { pcfg.game = v; });
+  segs.kmode = mkSeg($('segKmode'), 'kmode', modes, function (v) { pcfg.kmode = v; });
+  segs.ksize = mkSeg($('segKsize'), 'ksize', [{ v: 6, label: '6×6' }, { v: 7, label: '7×7' }, { v: 8, label: '8×8' }], function (v) { pcfg.ksize = v; });
+  segs.mmode = mkSeg($('segMmode'), 'mmode', modes, function (v) { pcfg.mmode = v; });
   segs.rule = mkSeg($('segRule'), 'rule', [{ v: 'classic', label: 'Classic' }, { v: 'ii', label: "Devil's Plan" }], function (v) { cfg.rule = v; });
   segs.size = mkSeg($('segSize'), 'size', [{ v: 7, label: '7×7' }, { v: 9, label: '9×9' }, { v: 11, label: '11×11' }], function (v) { cfg.N = v; });
   segs.np = mkSeg($('segNp'), 'players', [{ v: 2, label: '2' }, { v: 3, label: '3' }, { v: 4, label: '4' }], function (v) { cfg.np = v; });
@@ -1589,9 +1779,19 @@ function syncMenu() {
   $('ruleNote').textContent = ii ? 'Squares go straight, 1 or 2. Rounds go 1, then may turn. One wall break each.' : 'Every piece moves up to 2 steps. It may turn or stay put.';
   const count = ii ? (cfg.np === 2 ? '2 round and 2 square pieces each. ' : '1 round and 1 square piece each. ') : PER[cfg.N] + ' pieces each. ';
   $('sizeNote').textContent = count + (cfg.N === 7 ? 'Best on phones.' : cfg.N === 9 ? 'A longer game.' : 'Small squares on a phone.');
-  $('btnBack').hidden = !G || G.demo;
+  /* the sheet shows the rows of the game picked at the top */
+  const g = pcfg.game;
+  segs.game(g); segs.kmode(pcfg.kmode); segs.ksize(pcfg.ksize); segs.mmode(pcfg.mmode);
+  $('setWalls').hidden = g !== 'walls'; $('setKnight').hidden = g !== 'knight'; $('setMagic').hidden = g !== 'magic';
+  $('rowKsize').hidden = pcfg.kmode === 'trial';
+  $('menuSub').textContent = g === 'knight' ? 'Land the knight on every square, once each.' : g === 'magic' ? 'Fill the 7×7 grid so every line adds up to 175.' : 'Build walls, seal off territory, own the most squares.';
+  $('kmodeNote').textContent = pcfg.kmode === 'trial' ? '6×6, 7×7, then 8×8 inside 60 minutes. A dead end wipes the board.' : pcfg.kmode === 'practice' ? 'One board, no clock. Undo as often as you like.' : 'See a full tour drawn square by square.';
+  $('ksizeNote').textContent = pcfg.ksize * pcfg.ksize + ' squares.' + (pcfg.ksize === 8 ? ' A full chessboard.' : '');
+  $('mmodeNote').textContent = pcfg.mmode === 'trial' ? '60 minutes, no running totals. Check the grid when it is full.' : pcfg.mmode === 'practice' ? 'No clock. Every line shows its total at the edge.' : 'See the up-and-right method fill the grid.';
+  $('btnBack').hidden = APP === 'walls' ? !G || G.demo : !P;
 }
-function syncHelp() {             /* the rules sheet follows the rule set in play */
+function syncHelp() {             /* the rules sheet follows the game on screen, and for the wall game the rule set in play */
+  $('helpWalls').hidden = APP !== 'walls'; $('helpKnight').hidden = APP !== 'knight'; $('helpMagic').hidden = APP !== 'magic';
   const ii = (G && !G.demo ? G.cfg.rule : cfg.rule) === 'ii';
   $('hMove').textContent = ii
     ? 'Tap one of your pieces, then a glowing square. A square piece goes 1 or 2 squares in a straight line. A round piece goes 1 square, then may turn left or right for 1 more. No piece can cross another piece, and it has to move: staying put is not allowed.'
@@ -1674,6 +1874,570 @@ function demo() {
   refresh(0, false); render();
 }
 
+/* ---------- solo puzzles: knight's tour and magic square ---------- */
+/* The puzzles borrow the wall game's board frame, banner, badges and buttons. While one is on screen
+   the wall game is put away (G is null), so none of its code runs; P is the puzzle in play. Each has
+   three modes: trial (the 60 minute test), practice, and watch (the page plays it out). */
+const HOUR = 3600000, GIVEN = 3, SIZES = [6, 7, 8], MODES = ['trial', 'practice', 'watch'], MARGIN = 72;
+const APP_KEY = 'cordon.app', PZ_KEY = { knight: 'cordon.knight', magic: 'cordon.magic' };
+const PCOL = { knight: 2, magic: 3 };              /* each puzzle wears one of the player colours */
+const KNIGHT = 'M13 38C13 31 19 28 21 23L14 27 9.5 25 8 21 11 16 19 9 20.5 4 24 8C33 10 38 22 36 38ZM10 38h29v5H10z';
+let APP = 'walls';                                 /* the game on screen: walls, knight or magic */
+let pcfg = { game: 'walls', kmode: 'trial', ksize: 6, mmode: 'trial' };
+let P = null, psvg, pBase, pCells, pMarks, pInk, pTok, pVB = 718, pcells = [], pbadges = [], ktok = null, slideTag = 0;
+const pc = { id: 0, end: 0, on: false, sec: -1 };  /* the trial clock */
+
+function mmss(ms) { const s = Math.max(0, Math.ceil(ms / 1000)); return ((s / 60) | 0) + ':' + (s % 60 < 10 ? '0' : '') + s % 60; }
+function validApp(a) {
+  return !!a && (a.game === 'walls' || a.game === 'knight' || a.game === 'magic') &&
+    MODES.indexOf(a.kmode) >= 0 && MODES.indexOf(a.mmode) >= 0 && SIZES.indexOf(a.ksize) >= 0;
+}
+function saveApp() { try { localStorage.setItem(APP_KEY, JSON.stringify(pcfg)); } catch (e) {} }
+
+/* The trial clock counts one hour down. Like the turn timer it stands still while a sheet is open
+   or the page is hidden. */
+function pcShow() {
+  const c = $('clock'), b = $('tbar'), on = !!P && P.mode === 'trial';
+  c.hidden = !on; b.hidden = !on;
+  if (!on) return -1;
+  const s = Math.max(0, Math.ceil(P.left / 1000)), t = mmss(P.left);
+  if (c.textContent !== t) c.textContent = t;
+  c.classList.toggle('low', s <= 60 && P.started && !P.over);
+  b.style.transform = 'scaleX(' + Math.max(0, Math.min(1, P.left / HOUR)).toFixed(4) + ')';
+  return s;
+}
+function pcRun() {
+  if (pc.on || !P || P.mode !== 'trial' || !P.started || P.over || PAUSED || document.hidden) return;
+  pc.on = true; pc.end = performance.now() + P.left;
+  clearInterval(pc.id); pc.id = setInterval(pcTick, 250);
+}
+function pcHold() {
+  if (!pc.on) return;
+  clearInterval(pc.id); pc.on = false;
+  P.left = Math.max(0, pc.end - performance.now());
+  psave();
+}
+function pcTick() {
+  if (!P || !pc.on) return;
+  P.left = Math.max(0, pc.end - performance.now());
+  const s = pcShow();
+  if (s !== pc.sec) {
+    if (pc.sec !== -1 && s <= 10 && s > 0) sfx.tick();
+    pc.sec = s;
+    if (s % 20 === 0) psave();
+  }
+  if (P.left <= 0) { pcHold(); pTimeUp(); }
+}
+function pTimeUp() {
+  if (!P || P.over) return;
+  P.over = 'time'; P.left = 0;
+  closeNums();
+  sfx.error(); buzz([40, 60, 40]); toast('Time is up');
+  psave(); pRender();
+  later(pResult, 650);
+}
+
+/* --- drawing --- */
+function pBuild(n, margin) {       /* an empty n by n board; margin leaves room at the right and bottom for line totals */
+  const W = n * U;
+  pVB = W + margin + 2 * PAD;
+  psvg.setAttribute('viewBox', (-PAD) + ' ' + (-PAD) + ' ' + pVB + ' ' + pVB);
+  [pBase, pCells, pMarks, pInk, pTok].forEach(function (g) { g.textContent = ''; });
+  pcells = []; ktok = null; slideTag++;
+  sv('rect', { class: 'b-base', x: -7, y: -7, width: W + 14, height: W + 14, rx: 9 }, pBase);
+  sv('rect', { class: 'b-rail', x: -3.5, y: -3.5, width: W + 7, height: W + 7, rx: 6 }, pBase);
+  for (let i = 0; i < n * n; i++) {
+    pcells.push(sv('rect', { class: 'cell', x: (i % n) * U + 4, y: ((i / n) | 0) * U + 4, width: U - 8, height: U - 8, rx: 5 }, pCells));
+  }
+}
+function px(i) { return (i % P.n) * U + U / 2; }
+function py(i) { return ((i / P.n) | 0) * U + U / 2; }
+function ptext(cls, x, y, size, str, parent) {
+  const t = sv('text', { class: cls, x: x, y: y, dy: '.35em', 'font-size': size }, parent);
+  t.textContent = str;
+  return t;
+}
+function slide(el, a, b, ms, done) {      /* glide a piece from one board point to another */
+  const gen = GEN, tag = ++slideTag, t0 = performance.now();
+  let over = false;
+  function fin() {
+    if (over || gen !== GEN || tag !== slideTag) return;
+    over = true;
+    el.setAttribute('transform', 'translate(' + b[0] + ',' + b[1] + ')');
+    done();
+  }
+  if (REDUCED) { fin(); return; }
+  setTimeout(fin, ms + 500);              /* safety net if frames are throttled */
+  (function frame() {
+    if (over || gen !== GEN || tag !== slideTag) return;
+    const t = Math.min(1, (performance.now() - t0) / ms), e = 1 - Math.pow(1 - t, 3);
+    el.setAttribute('transform', 'translate(' + (a[0] + (b[0] - a[0]) * e).toFixed(1) + ',' + (a[1] + (b[1] - a[1]) * e).toFixed(1) + ')');
+    if (t < 1) requestAnimationFrame(frame); else fin();
+  })();
+}
+
+/* --- knight's tour --- */
+function ktFresh(mode, size) {
+  const round = mode === 'trial' ? 0 : Math.max(0, SIZES.indexOf(size));
+  return { game: 'knight', mode: mode, round: round, n: SIZES[round], path: [], cleared: [0, 0, 0], used: [0, 0, 0],
+    left: HOUR, started: false, dead: false, over: '', undos: 0, restarts: 0, demo: false, sliding: false };
+}
+function ktLoad(d) {
+  try {
+    if (!d || d.v !== 1 || (d.mode !== 'trial' && d.mode !== 'practice') || SIZES[d.round] === undefined) return null;
+    const p = ktFresh(d.mode, 6), trial = d.mode === 'trial';
+    p.round = d.round | 0; p.n = SIZES[p.round];
+    if (!PE.validPath(p.n, d.path)) return null;
+    p.path = d.path.slice();
+    const T = p.n * p.n, len = p.path.length, seen = new Uint8Array(T);
+    p.path.forEach(function (c) { seen[c] = 1; });
+    for (let i = 0; i < 3; i++) {
+      p.cleared[i] = (trial && i < p.round) || (i === p.round && len === T) ? 1 : 0;
+      p.used[i] = d.used && d.used[i] > 0 ? Math.min(HOUR, +d.used[i]) : 0;
+    }
+    p.left = d.left >= 0 && d.left <= HOUR ? +d.left : HOUR;
+    p.started = len > 0 || p.round > 0 || p.left < HOUR;
+    p.undos = d.undos > 0 ? d.undos | 0 : 0; p.restarts = d.restarts > 0 ? d.restarts | 0 : 0;
+    if (len === T && (!trial || p.round === 2)) p.over = 'done';
+    else if (trial && (d.over === 'time' || p.left <= 0)) p.over = 'time';
+    p.dead = !p.over && len > 0 && len < T && !PE.jumps(p.n, p.path[len - 1], seen).length;
+    return p;
+  } catch (e) { return null; }
+}
+function ktToken() {
+  ktok = sv('g', { class: 'tok pc2', hidden: '' }, pTok);
+  const inn = sv('g', { class: 'tin' }, ktok);
+  sv('circle', { class: 'halo', r: 44 }, inn);
+  sv('circle', { class: 'body', r: 31 }, inn);
+  sv('circle', { class: 'pgl', r: 31 }, inn);
+  sv('path', { class: 'kn', transform: 'translate(-23.5,-24)', d: KNIGHT }, inn);
+}
+function ktRender() {
+  const n = P.n, T = n * n, len = P.path.length, cur = len ? P.path[len - 1] : -1, seen = new Uint8Array(T);
+  const live = !P.over && !P.dead && !P.demo && len < T;
+  for (let i = 0; i < len; i++) seen[P.path[i]] = 1;
+  for (let i = 0; i < T; i++) setCls(pcells[i], seen[i] ? 'cell own pc2' : ((((i / n) | 0) + i % n) & 1) ? 'cell' : 'cell alt');
+  pMarks.textContent = ''; pInk.textContent = '';
+  if (len > 1) sv('polyline', { class: 'kline', points: P.path.map(function (c) { return px(c) + ',' + py(c); }).join(' ') }, pMarks);
+  if (live && cur >= 0) {
+    PE.jumps(n, cur, seen).forEach(function (c) {
+      sv('rect', { class: 'mkb', x: px(c) - 46, y: py(c) - 46, width: 92, height: 92, rx: 5 }, pMarks);
+      sv('circle', { class: 'mkd', cx: px(c), cy: py(c), r: 13 }, pMarks);
+    });
+  }
+  for (let i = 0; i < len - 1; i++) ptext('pn', px(P.path[i]), py(P.path[i]), 40, i + 1, pInk);   /* the knight stands on the newest square */
+  if (cur < 0) { ktok.setAttribute('hidden', ''); return; }
+  ktok.removeAttribute('hidden');
+  setCls(ktok, 'tok pc' + (P.dead ? 1 : 2) + (live ? ' can' : ''));
+  if (!P.sliding) ktok.setAttribute('transform', 'translate(' + px(cur) + ',' + py(cur) + ')');
+}
+function ktTap(cell, ux, uy, upx) {
+  if (P.over || P.demo) return;
+  const n = P.n, T = n * n, len = P.path.length;
+  if (len === T) return;                              /* cleared, waiting for the next board */
+  if (P.dead) { nope(); toast(P.mode === 'trial' ? 'Dead end. Restart the board' : 'Dead end. Undo a move'); return; }
+  if (!len) {
+    if (cell < 0) return;
+    P.path.push(cell); P.started = true;
+    sfx.place(); buzz(15);
+    psave(); pRender(); pcRun();
+    return;
+  }
+  const seen = new Uint8Array(T), cur = P.path[len - 1];
+  for (let i = 0; i < len; i++) seen[P.path[i]] = 1;
+  const opts = PE.jumps(n, cur, seen);
+  let to = opts.indexOf(cell) >= 0 ? cell : -1;
+  if (to < 0) {                                       /* a near miss still counts for the closest glowing square */
+    let bd = Math.max(72, 24 / upx);
+    opts.forEach(function (c) { const dist = Math.hypot(ux - px(c), uy - py(c)); if (dist <= bd) { bd = dist; to = c; } });
+  }
+  if (to < 0) {
+    if (cell >= 0) { nope(); if (seen[cell] && cell !== cur) toast('Already visited'); }
+    return;
+  }
+  P.path.push(to); seen[to] = 1;
+  sfx.move(); buzz(15);
+  P.sliding = true;
+  slide(ktok, [px(cur), py(cur)], [px(to), py(to)], 150, function () { P.sliding = false; });
+  if (P.path.length === T) ktCleared();
+  else if (!PE.jumps(n, to, seen).length) { P.dead = true; sfx.error(); buzz([30, 50, 30]); toast('Dead end'); }
+  psave(); pRender();
+}
+function ktCleared() {
+  const r = P.round;
+  P.cleared[r] = 1;
+  if (P.mode === 'trial') {
+    if (pc.on) P.left = Math.max(0, pc.end - performance.now());
+    let before = 0;
+    for (let i = 0; i < r; i++) before += P.used[i];
+    P.used[r] = Math.max(0, HOUR - P.left - before);
+    if (r < 2) { sfx.capture(); buzz([18, 40, 18]); return; }   /* the clock keeps running between boards */
+  }
+  P.over = 'done';
+  pcHold();
+  later(function () { pResult(); sfx.win(); buzz([30, 60, 30, 60, 60]); }, 650);
+}
+function ktNext() {
+  if (!(P.mode === 'trial' && P.cleared[P.round] && P.round < 2 && !P.over)) return;
+  P.round++; P.n = SIZES[P.round]; P.path = []; P.dead = false; P.sliding = false;
+  pBuild(P.n, 0); ktToken();
+  sfx.place(); buzz(15);
+  psave(); pRender();
+}
+function ktRestart() {
+  if (P.over || P.demo || !P.path.length || P.cleared[P.round]) return;
+  P.path = []; P.dead = false; P.restarts++; P.sliding = false; slideTag++;
+  sfx.undo(); buzz(15);
+  psave(); pRender();
+}
+function ktUndo() {
+  if (P.over || P.demo || P.mode !== 'practice' || !P.path.length) return;
+  P.path.pop(); P.dead = false; P.undos++; P.sliding = false; slideTag++;
+  sfx.undo(); buzz(10);
+  psave(); pRender();
+}
+function ktWatch() {               /* the page plays a whole tour */
+  const tour = PE.finishTour(P.n, [0], 400000);
+  let k = 1;
+  P.demo = true; P.path = [tour[0]];
+  pRender();
+  (function step() {
+    later(function () {
+      const from = P.path[P.path.length - 1], to = tour[k++];
+      P.path.push(to);
+      P.sliding = true;
+      slide(ktok, [px(from), py(from)], [px(to), py(to)], 170, function () { P.sliding = false; });
+      if (k < tour.length) { pRender(); step(); }
+      else { P.demo = false; P.over = 'watched'; sfx.capture(); pRender(); }
+    }, 240);
+  })();
+}
+
+/* --- magic square --- */
+function msFresh(mode) {
+  const grid = zeros(49);
+  grid[GIVEN] = 1;
+  return { game: 'magic', mode: mode, n: 7, grid: grid, armed: 2, last: -1, how: 0, hist: [], left: HOUR, started: false,
+    over: '', checks: 0, demo: false, sums: false };
+}
+function msLoad(d) {
+  try {
+    if (!d || d.v !== 1 || (d.mode !== 'trial' && d.mode !== 'practice') || !Array.isArray(d.grid) || d.grid.length !== 49) return null;
+    const p = msFresh(d.mode), used = new Uint8Array(50);
+    let filled = 0;
+    for (let i = 0; i < 49; i++) {
+      const v = d.grid[i];
+      if (!(v >= 0 && v <= 49) || v !== (v | 0) || (v && used[v]) || (i === GIVEN) !== (v === 1)) return null;
+      if (v) { used[v] = 1; filled++; }
+      p.grid[i] = v;
+    }
+    p.left = d.left >= 0 && d.left <= HOUR ? +d.left : HOUR;
+    p.started = filled > 1 || p.left < HOUR;
+    p.checks = d.checks > 0 ? d.checks | 0 : 0;
+    p.last = d.last >= 0 && d.last < 49 && d.last === (d.last | 0) && d.last !== GIVEN && p.grid[d.last] ? d.last : -1;
+    p.armed = d.armed >= 2 && d.armed <= 49 && d.armed === (d.armed | 0) && !used[d.armed] ? d.armed : 0;
+    for (let v = 2; v <= 49 && !p.armed; v++) if (!used[v]) p.armed = v;
+    const solved = PE.lines(p.grid, 7).solved;
+    if (solved && (d.over === 'done' || p.mode === 'practice')) p.over = 'done';
+    else if (p.mode === 'trial' && (d.over === 'time' || p.left <= 0)) p.over = 'time';
+    return p;
+  } catch (e) { return null; }
+}
+function msUsed() {
+  const u = new Uint8Array(50);
+  for (let i = 0; i < 49; i++) if (P.grid[i]) u[P.grid[i]] = 1;
+  return u;
+}
+function msNext(from) {            /* the lowest number not yet on the grid, counting up from `from` and wrapping round */
+  const u = msUsed();
+  for (let k = 0; k < 48; k++) { const v = (from - 2 + k) % 48 + 2; if (!u[v]) return v; }
+  return 0;
+}
+function psum(sum, full, x, y, size) {
+  if (sum) ptext('ps' + (full ? (sum === 175 ? ' ok' : ' bad') : ''), x, y, size, sum, pInk);
+}
+function msRender() {
+  const sums = P.mode !== 'trial' || !!P.over, W = 7 * U;   /* a trial shows no totals until it is over */
+  if (sums !== P.sums) { P.sums = sums; pBuild(7, sums ? MARGIN : 0); }
+  for (let i = 0; i < 49; i++) setCls(pcells[i], i === GIVEN ? 'cell given' : P.grid[i] ? 'cell set' : 'cell');
+  pMarks.textContent = ''; pInk.textContent = '';
+  if (P.last >= 0 && P.grid[P.last] && P.over !== 'done' && P.over !== 'watched') {
+    sv('rect', { class: 'mkb', x: px(P.last) - 46, y: py(P.last) - 46, width: 92, height: 92, rx: 5 }, pMarks);
+  }
+  for (let i = 0; i < 49; i++) if (P.grid[i]) ptext(i === GIVEN ? 'pn dark' : 'pn', px(i), py(i), 44, P.grid[i], pInk);
+  if (!sums) return;
+  const rep = PE.lines(P.grid, 7), m = W + MARGIN / 2 + 3;
+  for (let i = 0; i < 7; i++) {
+    psum(rep.rows[i], rep.fr[i], m, i * U + 50, 27);
+    psum(rep.cols[i], rep.fc[i], i * U + 50, m, 27);
+  }
+  /* the two diagonals share the corner, each behind a stroke that leans its way */
+  sv('line', { class: 'pdg', x1: W + 9, y1: W + 12, x2: W + 21, y2: W + 28 }, pInk);
+  psum(rep.diag[0], rep.fd[0], W + 48, W + 20, 21);
+  sv('line', { class: 'pdg', x1: W + 21, y1: W + 44, x2: W + 9, y2: W + 60 }, pInk);
+  psum(rep.diag[1], rep.fd[1], W + 48, W + 52, 21);
+}
+function msTap(cell) {
+  if (P.over || P.demo || cell < 0) return;
+  if (cell === GIVEN) { nope(); toast('The 1 stays put'); return; }
+  const v = P.grid[cell];
+  if (v) {                                            /* pick a number back up */
+    P.hist.push({ cell: cell, was: v, armed: P.armed, last: P.last });
+    P.grid[cell] = 0; P.armed = v;
+    if (P.last === cell) P.last = -1;
+    sfx.undo(); buzz(10);
+  } else {
+    if (!P.armed) { nope(); return; }
+    P.hist.push({ cell: cell, was: 0, armed: P.armed, last: P.last });
+    P.grid[cell] = P.armed; P.last = cell; P.armed = msNext(P.armed + 1);
+    P.started = true;
+    sfx.place(); buzz(15);
+  }
+  if (P.mode === 'practice' && PE.lines(P.grid, 7).solved) msDone();
+  psave(); pRender(); pcRun();
+}
+function msDone() {
+  P.over = 'done';
+  pcHold();
+  later(function () { pResult(); sfx.win(); buzz([30, 60, 30, 60, 60]); }, 650);
+}
+function msUndo() {
+  if (P.over || P.demo || !P.hist.length) return;
+  const h = P.hist.pop();
+  P.grid[h.cell] = h.was; P.armed = h.armed; P.last = h.last;
+  sfx.undo(); buzz(10);
+  psave(); pRender();
+}
+function msCheck() {               /* a trial is only told how it stands when it asks */
+  if (P.over || P.demo || P.mode !== 'trial') return;
+  const rep = PE.lines(P.grid, 7);
+  if (rep.filled < 49) return;
+  if (rep.solved) { sfx.capture(); msDone(); }
+  else { P.checks++; sfx.error(); buzz(30); toast(rep.hit + ' of 16 lines add up to 175'); }
+  psave(); pRender();
+}
+function msWatch() {               /* the page fills the grid by the up-and-right method */
+  const s = PE.siamese(7);
+  let k = 1;
+  P.demo = true; P.armed = 0;
+  pRender();
+  (function step() {
+    later(function () {
+      P.grid[s.order[k]] = k + 1; P.last = s.order[k]; P.how = s.how[k]; k++;
+      if (k < 49) { pRender(); step(); }
+      else { P.demo = false; P.over = 'watched'; sfx.capture(); pRender(); }
+    }, 300);
+  })();
+}
+function openNums() {              /* choose which number to write next */
+  if (!P || P.game !== 'magic' || P.over || P.demo) return;
+  const host = $('numGrid'), u = msUsed();
+  if (!host.firstChild) {
+    for (let v = 2; v <= 49; v++) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.id = 'num-' + v; b.textContent = v; b.setAttribute('data-v', v);
+      host.appendChild(b);
+    }
+  }
+  for (let v = 2; v <= 49; v++) {
+    const b = host.children[v - 2], on = v === P.armed;
+    b.disabled = !!u[v]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  sfx.select(); buzz(10);
+  $('nums').classList.add('show');
+}
+function closeNums() { $('nums').classList.remove('show'); }
+
+/* --- shared shell --- */
+function psnap() {
+  if (!P || P.mode === 'watch') return null;
+  return P.game === 'knight'
+    ? { v: 1, mode: P.mode, round: P.round, path: P.path, cleared: P.cleared, used: P.used, left: Math.round(P.left), over: P.over, undos: P.undos, restarts: P.restarts }
+    : { v: 1, mode: P.mode, grid: P.grid, armed: P.armed, last: P.last, left: Math.round(P.left), over: P.over, checks: P.checks };
+}
+function psave() {
+  const s = psnap();
+  if (s) try { localStorage.setItem(PZ_KEY[P.game], JSON.stringify(s)); } catch (e) {}
+}
+function pRender() {
+  if (!P) return;
+  if (P.game === 'knight') ktRender(); else msRender();
+  pHud();
+}
+function pBadges(count) {
+  const host = $('badges');
+  host.className = 'badges n' + count; host.textContent = ''; pbadges = [];
+  for (let i = 0; i < count; i++) {
+    const b = document.createElement('div');
+    b.className = 'badge';
+    b.innerHTML = '<span class="tab"></span><span class="who"><span class="nm"></span><span class="kind"></span></span><span class="sc"></span>';
+    host.appendChild(b);
+    pbadges.push({ root: b, tab: b.querySelector('.tab'), nm: b.querySelector('.nm'), kind: b.querySelector('.kind'), sc: b.querySelector('.sc'), icon: '' });
+  }
+}
+function pBadge(i, icon, name, kind, score, cls) {
+  const b = pbadges[i], s = String(score);
+  if (b.icon !== icon) { b.icon = icon; b.tab.innerHTML = ICON[icon]; }
+  if (b.nm.textContent !== name) b.nm.textContent = name;
+  if (b.kind.textContent !== kind) b.kind.textContent = kind;
+  if (b.sc.textContent !== s) b.sc.textContent = s;
+  setCls(b.root, 'badge pc' + PCOL[P.game] + (cls ? ' ' + cls : ''));
+}
+/* banner, badges and buttons. undo and act describe the two buttons at the bottom left: { label, on, primary }.
+   When both show beside New game the labels have to be short to fit a phone. */
+function pHud() {
+  const kn = P.game === 'knight', trial = P.mode === 'trial', watch = P.mode === 'watch', ended = P.over === 'done' || P.over === 'time';
+  let tag, t, undo = null, act = null;
+  root.style.setProperty('--ac', 'var(--c' + (P.over === 'time' || (kn && P.dead) ? 1 : PCOL[P.game]) + ')');
+  if (kn) {
+    const n = P.n, T = n * n, len = P.path.length, cleared = !!P.cleared[P.round];
+    tag = n + '×' + n;
+    if (trial) {
+      for (let i = 0; i < 3; i++) {
+        const m = SIZES[i], here = i === P.round;
+        pBadge(i, P.cleared[i] ? 'ok' : i > P.round ? 'lock' : 'kn', m + '×' + m, '', P.cleared[i] ? mmss(P.used[i]) : here ? len + '/' + T : '',
+          here && !P.over ? 'on' : P.cleared[i] ? '' : 'off');
+      }
+    } else {
+      pBadge(0, 'kn', 'Visited', 'of ' + T + ' squares', len, P.over ? '' : 'on');
+      if (watch) pBadge(1, 'grid', 'To go', 'squares left', T - len, '');
+      else pBadge(1, 'undo', 'Undos', P.restarts === 1 ? '1 restart' : P.restarts + ' restarts', P.undos, '');
+    }
+    if (P.over === 'time') t = 'Time is up';
+    else if (P.over === 'done') t = trial ? 'All three boards cleared' : 'Tour complete';
+    else if (P.over === 'watched') t = 'Every square, once each';
+    else if (watch) t = 'Fewest ways out goes first';
+    else if (P.dead) t = trial ? 'Dead end. Restart the board' : 'Dead end. Undo a move';
+    else if (cleared) t = 'Cleared. On to ' + SIZES[P.round + 1] + '×' + SIZES[P.round + 1];
+    else t = len ? 'Tap a glowing square' : 'Tap any square to start';
+    if (!P.over && !watch) {
+      if (!trial) { undo = { label: 'Undo', on: len > 0 }; act = { label: 'Restart', on: len > 0, primary: false }; }
+      else if (cleared) act = { label: 'Next board', on: true, primary: true };
+      else undo = { label: 'Restart board', on: len > 0 };
+    }
+  } else {
+    const rep = PE.lines(P.grid, 7), full = rep.filled === 49;
+    tag = '175';
+    if (watch) pBadge(0, 'num', 'Writing', 'one up, one right', P.last >= 0 ? P.grid[P.last] : 1, P.over ? '' : 'on');
+    else if (P.over) pBadge(0, 'grid', 'Placed', 'of 49 squares', rep.filled, '');
+    else if (full) pBadge(0, 'ok', 'Full', trial ? 'ready to check' : 'lift one to change', '', 'on');
+    else pBadge(0, 'num', 'Next', 'number to write', P.armed, 'on');
+    if (trial && !P.over) pBadge(1, 'grid', 'Placed', 'of 49 squares', rep.filled, '');
+    else pBadge(1, 'sum', 'Lines', 'of 16 at 175', rep.hit, '');
+    if (P.over === 'time') t = 'Time is up';
+    else if (P.over) t = 'Every line adds up to 175';
+    else if (watch) t = P.how === 2 ? 'Square taken, so straight down' : P.how === 1 ? 'Off the edge, so wrap round' : 'One up, one right';
+    else if (full) t = trial ? 'Grid full. Check it' : 'Not 175 everywhere. Lift a number';
+    else t = 'Tap where the ' + P.armed + ' goes';
+    if (!P.over && !watch) {
+      undo = { label: 'Undo', on: P.hist.length > 0 };
+      if (!full) act = { label: 'Number', on: true, primary: false };
+      else if (trial) act = { label: 'Check', on: true, primary: true };
+    }
+  }
+  if (P.over === 'watched') act = { label: 'Watch again', on: true, primary: true };
+  const key = 'puzzle|' + tag + '|' + t, pr = $('prompt');
+  if (pr.getAttribute('data-k') !== key) { pr.setAttribute('data-k', key); $('tag').textContent = tag; pr.textContent = t; }
+  $('info').textContent = watch ? 'Watch' : trial ? (kn ? 'Board ' + (P.round + 1) + ' of 3' : 'Trial') : 'Practice';
+  const bu = $('btnUndo'), ba = $('btnAct');
+  bu.parentNode.classList.toggle('three', !!undo && !!act);
+  bu.hidden = !undo;
+  if (undo) { if (bu.textContent !== undo.label) bu.textContent = undo.label; bu.disabled = !undo.on; }
+  ba.hidden = !act;
+  if (act) { if (ba.textContent !== act.label) ba.textContent = act.label; ba.disabled = !act.on; ba.classList.toggle('primary', !!act.primary); }
+  $('btnRandom').hidden = true;
+  $('btnResults').hidden = !ended;
+  pcShow();
+}
+function pUndo() {
+  if (!P) return;
+  if (P.game === 'magic') msUndo(); else if (P.mode === 'trial') ktRestart(); else ktUndo();
+}
+function pAgain() {                /* the same puzzle and mode once more */
+  pcfg.game = P.game;
+  if (P.game === 'magic') pcfg.mmode = P.mode;
+  else { pcfg.kmode = P.mode; if (P.mode !== 'trial') pcfg.ksize = P.n; }
+  pStart(P.game, null);
+}
+function pAct() {
+  if (!P) return;
+  if (P.over === 'watched') pAgain();
+  else if (P.game === 'knight') { if (P.mode === 'trial') ktNext(); else ktRestart(); }
+  else if (PE.lines(P.grid, 7).filled === 49) msCheck();
+  else openNums();
+}
+/* put a puzzle on screen: a saved one if it loads, else a fresh one as set up in the menu */
+function pStart(game, saved) {
+  GEN++; cancelPend(); stopTimer(); hideVictory(); closeNums();
+  clearInterval(pc.id); pc.on = false; pc.sec = -1;
+  G = null;                          /* the wall game is put away; Start game deals a new one */
+  APP = game;
+  $('svg').setAttribute('hidden', ''); psvg.removeAttribute('hidden');
+  P = (saved && (game === 'knight' ? ktLoad(saved) : msLoad(saved))) || (game === 'knight' ? ktFresh(pcfg.kmode, pcfg.ksize) : msFresh(pcfg.mmode));
+  pcfg.game = game;
+  if (game === 'magic') pcfg.mmode = P.mode;
+  else { pcfg.kmode = P.mode; if (P.mode !== 'trial') pcfg.ksize = P.n; }
+  pBadges(game === 'knight' && P.mode === 'trial' ? 3 : 2);
+  if (game === 'knight') { pBuild(P.n, 0); ktToken(); }
+  else { P.sums = P.mode !== 'trial' || !!P.over; pBuild(7, P.sums ? MARGIN : 0); }
+  pRender();
+  if (P.mode === 'watch') { if (game === 'knight') ktWatch(); else msWatch(); }
+  else { psave(); pcRun(); }
+}
+function pLeave() {                /* back to the wall game's board */
+  if (APP === 'walls') return;
+  GEN++; cancelPend(); closeNums(); hideVictory();
+  pcHold(); clearInterval(pc.id); pc.on = false;
+  P = null; APP = 'walls';
+  psvg.setAttribute('hidden', ''); $('svg').removeAttribute('hidden');
+  $('btnAct').hidden = true; $('btnAct').parentNode.classList.remove('three'); $('clock').classList.remove('low');
+}
+function pTap(ev) {
+  if (!P || PAUSED) return;
+  sfx.unlock();
+  const b = psvg.getBoundingClientRect(), size = Math.min(b.width, b.height);
+  if (!size) return;
+  const ux = (ev.clientX - (b.left + (b.width - size) / 2)) / size * pVB - PAD;
+  const uy = (ev.clientY - (b.top + (b.height - size) / 2)) / size * pVB - PAD;
+  const W = P.n * U, cell = ux >= 0 && uy >= 0 && ux < W && uy < W ? ((uy / U) | 0) * P.n + ((ux / U) | 0) : -1;
+  if (P.game === 'knight') ktTap(cell, ux, uy, size / pVB); else msTap(cell);
+}
+function pResult() {               /* the results card, in the puzzle's words */
+  if (!P || !(P.over === 'done' || P.over === 'time')) return;
+  const won = P.over === 'done', col = PCOL[P.game], trial = P.mode === 'trial', box = $('victory');
+  const row = function (rk, icon, name, small, pts, first) {
+    return '<li class="vrow pc' + col + (first ? ' first' : '') + '"><span class="rk">' + rk + '</span><span class="tab">' + ICON[icon] + '</span>' +
+      '<span class="nm">' + name + '<small>' + small + '</small></span><span class="pts">' + pts + '</span></li>';
+  };
+  let title, sub, rows = '', note = '';
+  if (P.game === 'knight') {
+    const T = P.n * P.n;
+    if (trial) {
+      const k = P.cleared[0] + P.cleared[1] + P.cleared[2];
+      title = won ? 'Cleared' : 'Time is up';
+      sub = won ? 'All three boards, with ' + mmss(P.left) + ' left on the clock.' : 'You cleared ' + k + ' of 3 boards.';
+      for (let i = 0; i < 3; i++) {
+        rows += row(i + 1, P.cleared[i] ? 'ok' : i > P.round ? 'lock' : 'kn', SIZES[i] + '×' + SIZES[i],
+          P.cleared[i] ? 'cleared' : i === P.round ? P.path.length + ' of ' + T + ' squares' : 'not reached', P.cleared[i] ? mmss(P.used[i]) : '', !!P.cleared[i]);
+      }
+    } else {
+      title = 'Tour done'; sub = 'All ' + T + ' squares, once each.';
+      rows = row('', 'kn', P.n + '×' + P.n, P.undos === 1 ? '1 undo' : P.undos + ' undos', T, true);
+    }
+    if (P.restarts) note = P.restarts === 1 ? 'You restarted a board once.' : 'You restarted a board ' + P.restarts + ' times.';
+  } else {
+    const rep = PE.lines(P.grid, 7);
+    title = won ? (trial ? 'Passed' : 'Solved') : 'Time is up';
+    sub = !won ? rep.hit + ' of 16 lines add up to 175.' : trial ? 'Every line adds up to 175, with ' + mmss(P.left) + ' left.' : 'Every line adds up to 175.';
+    rows = row('', 'sum', 'Rows', 'of 7', rep.hr, rep.hr === 7) + row('', 'sum', 'Columns', 'of 7', rep.hc, rep.hc === 7) + row('', 'sum', 'Diagonals', 'of 2', rep.hd, rep.hd === 2);
+    if (P.checks) note = P.checks === 1 ? 'One check came back wrong on the way.' : P.checks + ' checks came back wrong on the way.';
+  }
+  box.style.setProperty('--ac', 'var(--c' + (won ? col : 1) + ')');
+  $('vTitle').textContent = title; $('vSub').textContent = sub; $('vList').innerHTML = rows;
+  $('vNote').hidden = !note; $('vNote').textContent = note;
+  box.classList.add('show');
+}
+
 /* ---------- fitting the screen ---------- */
 /* The board is sized in px here, so every browser draws the same centred square.
    Inside a host page (Google Sites and the like) the frame can be taller than the part of the screen
@@ -1743,31 +2507,48 @@ function start(data) {
   if (EMBED) { ROOT.classList.add('embed'); if (inSites()) ROOT.classList.add('sites'); }
   sizeBoard();
   svg = $('svg'); gBase = $('gBase'); gCells = $('gCells'); gPosts = $('gPosts'); gMarks = $('gMarks'); gWalls = $('gWalls'); gToks = $('gToks'); gPad = $('gPad');
+  psvg = $('psvg'); pBase = $('pBase'); pCells = $('pCells'); pMarks = $('pMarks'); pInk = $('pInk'); pTok = $('pTok');
   try { const c = JSON.parse(localStorage.getItem(CFG_KEY) || 'null'); if (validCfg(c) && c.types.length === 4) { cfg = c; if (cfg.rule !== 'ii') cfg.rule = 'classic'; } } catch (e) {}
   buildMenu(); syncMute();
 
-  $('board').addEventListener('click', onBoardTap);
+  $('board').addEventListener('click', function (ev) { if (APP === 'walls') onBoardTap(ev); else pTap(ev); });
   $('board').addEventListener('contextmenu', function (e) { e.preventDefault(); });
-  $('btnUndo').addEventListener('click', function () { sfx.unlock(); undo(); });
+  $('btnUndo').addEventListener('click', function () { sfx.unlock(); if (APP === 'walls') undo(); else pUndo(); });
+  $('btnAct').addEventListener('click', function () { sfx.unlock(); pAct(); });
   $('btnRandom').addEventListener('click', function () { sfx.unlock(); randomize(); });
-  $('btnResults').addEventListener('click', function () { sfx.select(); showVictory(); });
-  $('btnNew').addEventListener('click', function () { sfx.select(); buzz(10); hideVictory(); syncMenu(); openSheet('menu'); });
+  $('btnResults').addEventListener('click', function () { sfx.select(); if (APP === 'walls') showVictory(); else pResult(); });
+  $('btnNew').addEventListener('click', function () { sfx.select(); buzz(10); hideVictory(); closeNums(); pcfg.game = APP; syncMenu(); openSheet('menu'); });
   $('btnHelp').addEventListener('click', function () { sfx.select(); buzz(10); syncHelp(); openSheet('help'); });
   $('btnHelpX').addEventListener('click', function () { closeSheet('help'); });
   $('btnHelpOk').addEventListener('click', function () { closeSheet('help'); });
   $('btnBack').addEventListener('click', function () { closeSheet('menu'); });
-  $('btnStart').addEventListener('click', function () { saveCfg(); newGame(); closeSheet('menu'); sfx.place(); buzz(15); });
+  $('btnStart').addEventListener('click', function () {
+    saveApp();
+    if (pcfg.game === 'walls') { pLeave(); saveCfg(); newGame(); } else pStart(pcfg.game, null);
+    closeSheet('menu'); sfx.place(); buzz(15);
+  });
   $('btnMute').addEventListener('click', function () { sfx.setMuted(!sfx.muted); syncMute(); sfx.select(); buzz(10); });
   $('btnAgain').addEventListener('click', function () {
+    if (APP !== 'walls') { buzz(15); pAgain(); return; }
     cfg = { N: G.cfg.N, np: G.cfg.np, types: G.cfg.types.concat(cfg.types.slice(G.cfg.np)), timer: G.cfg.timer, rule: G.cfg.rule };
     buzz(15); newGame();
   });
-  $('btnSetup').addEventListener('click', function () { hideVictory(); syncMenu(); openSheet('menu'); });
+  $('btnSetup').addEventListener('click', function () { hideVictory(); pcfg.game = APP; syncMenu(); openSheet('menu'); });
   $('btnView').addEventListener('click', hideVictory);
+  $('btnNumsX').addEventListener('click', closeNums);
+  $('nums').addEventListener('click', function (e) { if (e.target === this) closeNums(); });
+  $('numGrid').addEventListener('click', function (e) {
+    const b = e.target && e.target.closest ? e.target.closest('button') : null;
+    if (!b || b.disabled || !P || P.game !== 'magic' || P.over) return;
+    P.armed = +b.getAttribute('data-v');
+    closeNums(); sfx.select(); buzz(10);
+    psave(); pRender();
+  });
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
-    if (isOpen('help')) closeSheet('help');
-    else if (isOpen('menu') && G && !G.demo) closeSheet('menu');
+    if (isOpen('nums')) closeNums();
+    else if (isOpen('help')) closeSheet('help');
+    else if (isOpen('menu') && (APP === 'walls' ? G && !G.demo : !!P)) closeSheet('menu');
     else hideVictory();
   });
   document.addEventListener('touchmove', function (e) {
@@ -1777,18 +2558,34 @@ function start(data) {
   }, { passive: false });
   document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
   ['touchend', 'click', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { sfx.unlock(); }, true); });   /* audio may only start from a tap */
-  document.addEventListener('visibilitychange', function () { if (document.hidden) pauseTimer(); else if (!PAUSED) resumeTimer(); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { pauseTimer(); pcHold(); } else if (!PAUSED) { resumeTimer(); pcRun(); }
+  });
   window.addEventListener('resize', function () { sizeBoard(); if (G) render(); });
   if (typeof ResizeObserver === 'function') new ResizeObserver(function () { if (sizeBoard() && G) render(); }).observe($('stage'));
   watchFit();
 
-  let saved = null;
+  let saved = null, app = null, puzzle = null;
   try { saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
-  if (!restore(data) && !restore(saved)) { demo(); syncMenu(); openSheet('menu'); }
+  try { app = JSON.parse(localStorage.getItem(APP_KEY) || 'null'); } catch (e) {}
+  if (data && data.app) { app = data.app; puzzle = data.puzzle || null; }       /* a hot reload brings its own state */
+  else if (data && data.v === 1) app = null;
+  if (validApp(app)) pcfg = { game: app.game, kmode: app.kmode, ksize: app.ksize, mmode: app.mmode };
+  if (pcfg.game !== 'walls') {
+    if (!puzzle) try { puzzle = JSON.parse(localStorage.getItem(PZ_KEY[pcfg.game]) || 'null'); } catch (e) {}
+    if (puzzle && puzzle.mode !== (pcfg.game === 'knight' ? pcfg.kmode : pcfg.mmode)) puzzle = null;   /* a save left over from another mode */
+    pStart(pcfg.game, puzzle);
+  } else if (!restore(data) && !restore(saved)) { demo(); syncMenu(); openSheet('menu'); }
   syncMenu(); syncHelp();
 }
 const hot = window.claude && window.claude.hot;
-try { if (hot && hot.snapshot) hot.snapshot(function () { return snap(); }); } catch (e) {}
+try {
+  if (hot && hot.snapshot) hot.snapshot(function () {
+    const s = snap();
+    s.app = { game: APP, kmode: pcfg.kmode, ksize: pcfg.ksize, mmode: pcfg.mmode }; s.puzzle = psnap();
+    return s;
+  });
+} catch (e) {}
 if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
 })();
 </script>
