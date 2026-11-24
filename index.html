@@ -1,0 +1,1796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#111318">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Cordon">
+<title>Cordon Wall Game</title>
+<style>
+:root {
+  color-scheme: dark;
+  /* Palette: charcoal stage, warm white ink, four player neons. */
+  --stage: #111318;
+  --deck: #181b22;
+  --deck2: #20242d;
+  --rule: #2c313c;
+  --ink: #f3f1ea;
+  --dim: #9aa2af;
+  --tile: #1c2029;
+  --groove: #0a0c10;
+  --post: #47505f;
+  --rail: #818b9b;
+  --c0: 34 211 238;   /* cyan */
+  --c1: 255 95 86;    /* coral red */
+  --c2: 255 182 40;   /* amber */
+  --c3: 62 222 130;   /* emerald */
+  --ac: var(--c0);    /* colour of the player to move */
+  --face: "Avenir Next Condensed", "Roboto Condensed", sans-serif-condensed, "Arial Narrow", "Liberation Sans Narrow", "Helvetica Neue", Arial, sans-serif;
+  /* Layout: scoreboard on top, square board in the middle, thumb controls at the bottom. */
+  --avh: 100vh;       /* height the app may use: the screen, or the visible part of a host frame (set by script) */
+  --board: min(92vw, calc(var(--avh) * .55));
+  --w: min(100vw, max(calc(var(--board) / 0.92), 430px));   /* phones always use their full width, even when height limits the board */
+}
+@supports (height: 100dvh) { :root { --avh: 100dvh; } }
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+html { background: var(--stage); }
+body {
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0;
+  overflow: hidden; overscroll-behavior: none; touch-action: manipulation;
+  background: radial-gradient(120% 70% at 50% -10%, #1e222c 0%, var(--stage) 62%);
+  color: var(--ink); font-family: var(--face); font-size: 16px; line-height: 1.2;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%;
+}
+button { font: inherit; color: inherit; margin: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.pc0 { --pc: var(--c0); } .pc1 { --pc: var(--c1); } .pc2 { --pc: var(--c2); } .pc3 { --pc: var(--c3); }
+
+#app {
+  width: var(--w); height: 100%; max-height: var(--avh); margin: var(--vt, 0px) auto 0;
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr) auto; row-gap: 8px;
+  padding: max(8px, env(safe-area-inset-top)) calc(var(--w) * .04) max(10px, env(safe-area-inset-bottom));
+}
+#probe { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: -1; opacity: 0; pointer-events: none; }
+
+/* top strip */
+.strip { display: flex; align-items: center; justify-content: space-between; height: 22px; }
+.brand { display: flex; align-items: center; gap: 7px; font-size: 18px; font-weight: 700; letter-spacing: .03em; }
+.brand svg { width: 17px; height: 17px; display: block; }
+.info { font-size: 14px; color: var(--dim); font-variant-numeric: tabular-nums; }
+
+/* scoreboard */
+.badges { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.badge {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "tab who sc";
+  align-items: center; column-gap: 6px; height: 50px; padding-right: 10px;
+  background: var(--deck); border: 1px solid var(--rule); border-radius: 8px; overflow: hidden;
+  transition: border-color .2s, background-color .2s, box-shadow .2s;
+}
+.badge .tab {
+  grid-area: tab; align-self: stretch; width: 34px; padding-right: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  background: rgb(var(--pc) / .5); color: #0c0e12;
+  -webkit-clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%); clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+  transition: background-color .2s;
+}
+.badge .tab svg { width: 17px; height: 17px; fill: currentColor; display: block; }
+.badge .who { grid-area: who; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.badge .nm { display: flex; align-items: center; gap: 5px; font-size: 16px; font-weight: 700; line-height: 1; color: var(--dim); }
+.badge .lk { display: none; width: 11px; height: 11px; }
+.badge .lk svg { width: 100%; height: 100%; fill: currentColor; display: block; }
+.badge.sealed .lk { display: block; }
+.badge .kind { font-size: 12px; line-height: 1; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.badge .sc { grid-area: sc; font-size: 30px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.badge.on { border-color: rgb(var(--pc)); background: rgb(var(--pc) / .1); box-shadow: 0 0 16px -4px rgb(var(--pc) / .7); }
+.badge.on .tab { background: rgb(var(--pc)); }
+.badge.on .nm { color: var(--ink); }
+.badge.think .tab svg { animation: blink .9s ease-in-out infinite; }
+.n3 .badge, .n4 .badge { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "tab who" "tab sc"; align-content: center; row-gap: 3px; column-gap: 6px; padding-right: 4px; }
+.n3 .kind, .n4 .kind { display: none; }
+.n3 .nm, .n4 .nm { font-size: 13px; }
+.n3 .sc, .n4 .sc { font-size: 22px; }
+.n4 .badge .tab { width: 29px; padding-right: 7px; }
+.n4 .badge .tab svg { width: 15px; height: 15px; }
+.badge .wb { display: none; width: 15px; height: 9px; }
+.badge .tab .wb svg { width: 100%; height: 100%; }
+.wbon .badge .wb { display: block; }
+.badge.nobrk .wb { opacity: .25; }
+
+/* prompt banner */
+.banner {
+  position: relative; display: flex; align-items: center; gap: 10px; height: 40px; padding-right: 12px;
+  background: var(--deck); border: 1px solid var(--rule); border-radius: 8px; overflow: hidden;
+}
+.tag {
+  align-self: stretch; display: grid; place-items: center; min-width: 50px; padding: 0 17px 0 12px;
+  background: rgb(var(--ac)); color: #0c0e12; font-size: 17px; font-weight: 700; white-space: nowrap;
+  -webkit-clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  transition: background-color .2s;
+}
+.prompt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: clamp(14px, 4.7vw, 18px); font-weight: 600; }
+.clock { min-width: 2ch; text-align: right; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.clock.low { color: rgb(var(--ac)); animation: blink .5s ease-in-out infinite; }
+.tbar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgb(var(--ac)); transform-origin: 0 50%; }
+.dots i { display: inline-block; width: 4px; height: 4px; margin-left: 4px; border-radius: 50%; background: currentColor; animation: dot 1s infinite; }
+.dots i:nth-child(2) { animation-delay: .15s; }
+.dots i:nth-child(3) { animation-delay: .3s; }
+
+/* board */
+/* The board is an exact square in px, set by sizeBoard(). Nothing here leans on how a browser sizes
+   grid tracks or aspect ratios: iPhone Safari drew the board off-centre when it did. */
+.stage { position: relative; min-width: 0; min-height: 0; }
+.board {
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0; margin: auto;
+  width: min(var(--board), 100%); height: min(var(--board), 100%);
+  border-radius: 10px; box-shadow: 0 0 34px -8px rgb(var(--ac) / .5); transition: box-shadow .3s;
+  cursor: pointer; touch-action: manipulation;
+}
+#svg { display: block; width: 100%; height: 100%; }
+.b-base { fill: var(--groove); }
+.b-rail { fill: none; stroke: var(--rail); stroke-width: 7; }
+.post { fill: var(--post); }
+.cell { fill: var(--tile); }
+.cell.own { fill: rgb(var(--pc) / .3); stroke: rgb(var(--pc) / .65); stroke-width: 3; }
+.cell.neu { fill: url(#hatch); }
+.cell.own.cap { animation: cap .6s ease-out both; }
+.wall .wg { stroke: rgb(var(--pc) / .28); stroke-width: 30; stroke-linecap: round; }
+.wall .wm { stroke: rgb(var(--pc)); stroke-width: 13; stroke-linecap: round; }
+.wall .wc { stroke: rgb(255 255 255 / .75); stroke-width: 3.5; stroke-linecap: round; }
+.wall.last .wc { stroke: #fff; stroke-width: 5.5; }
+.wall.new .win { animation: slam .32s cubic-bezier(.2, .9, .3, 1) both; }
+.wall.smash .win { animation: smash .3s ease-out forwards; }
+.tok .halo { fill: rgb(var(--pc) / .36); opacity: .5; }
+.tok .body { fill: rgb(var(--pc)); stroke: rgb(255 255 255 / .88); stroke-width: 3; }
+.tok .gloss { fill: url(#gloss); }
+.tok .glyph { fill: rgb(12 14 18 / .6); }
+.tok .ring { fill: none; stroke: var(--ink); stroke-width: 5; stroke-dasharray: 15 9.56; opacity: 0; }
+.tok.sel .ring { opacity: 1; animation: march 1.1s linear infinite; }
+.tok.sq .ring { stroke-dasharray: 14.4 9.16; }
+.tok.sq.sel .ring { animation-name: march2; }
+.tok.can .halo { animation: halo 1.25s ease-in-out infinite; }
+.tok.lock .halo { opacity: 0; }
+.tin.pop { animation: pop .3s cubic-bezier(.2, 1.3, .4, 1) both; }
+.mkb { fill: rgb(var(--ac) / .16); stroke: rgb(var(--ac) / .55); stroke-width: 2.5; }
+.mkd { fill: rgb(var(--ac)); animation: halo 1.25s ease-in-out infinite; }
+.mkx { fill: rgb(255 255 255 / .08); stroke: rgb(255 255 255 / .9); stroke-width: 3; stroke-dasharray: 9 7; }
+.mki { fill: #fff; animation: halo 1.25s ease-in-out infinite; }
+.mkw { stroke: #fff; stroke-width: 34; stroke-linecap: round; animation: glow 1s ease-in-out infinite; }
+.pk { fill: rgb(17 19 24 / .95); stroke: rgb(var(--ac)); stroke-width: 3.5; }
+.pki { fill: rgb(var(--ac)); stroke: rgb(255 255 255 / .88); stroke-width: 3; }
+.pkd { fill: rgb(12 14 18 / .6); }
+.pickin { animation: fadein .14s ease-out both; }
+.padin { animation: padin .16s ease-out both; }
+.pw { fill: rgb(var(--ac) / .2); stroke: rgb(var(--ac) / .9); stroke-width: 3.5; stroke-linejoin: round; }
+.pg { stroke: rgb(var(--ac) / .6); stroke-width: 28; stroke-linecap: round; animation: halo 1s ease-in-out infinite; }
+.pb { stroke: #fff; stroke-width: 13; stroke-linecap: round; }
+.pch { fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; }
+.toast {
+  position: absolute; left: 50%; top: 10px; transform: translate(-50%, -6px); padding: 7px 12px;
+  background: var(--ink); color: #0c0e12; border-radius: 8px; font-size: 15px; font-weight: 600; white-space: nowrap;
+  opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* bottom controls */
+.controls { display: flex; gap: 8px; }
+.btn {
+  flex: 1 1 0; min-width: 0; min-height: 54px; padding: 0 4px; display: grid; place-items: center;
+  background: var(--deck2); border: 1px solid var(--rule); border-radius: 12px;
+  font-size: clamp(14px, 4.4vw, 17px); font-weight: 600; white-space: nowrap;
+  transition: transform .08s, background-color .15s, opacity .15s;
+}
+.btn:active { transform: scale(.96); background: #2b303b; }
+.btn:disabled { opacity: .35; }
+.btn.primary { background: var(--ink); border-color: var(--ink); color: #0c0e12; }
+.btn.primary:active { background: #d8d5cc; }
+.btn.sq { flex: 0 0 48px; padding: 0; font-size: 21px; font-weight: 700; }
+.btn.sq svg { width: 22px; height: 22px; fill: currentColor; display: block; }
+
+/* sheets and overlays */
+.scrim {
+  position: fixed; top: var(--vt, 0px); right: 0; bottom: var(--vb, 0px); left: 0; z-index: 10; display: flex; align-items: flex-end; justify-content: center;
+  background: rgb(6 7 10 / .68); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+  opacity: 0; visibility: hidden; transition: opacity .18s, visibility 0s .18s;
+}
+.scrim.show { opacity: 1; visibility: visible; transition: opacity .18s; }
+.scrim.mid { align-items: center; padding: 16px; }
+.sheet {
+  width: 100%; max-width: 540px; max-height: 100%; overflow: hidden;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 16px 16px max(16px, env(safe-area-inset-bottom));
+  background: var(--deck); border: 1px solid var(--rule); border-bottom: 0; border-radius: 18px 18px 0 0;
+  transform: translateY(18px); transition: transform .22s cubic-bezier(.2, .8, .2, 1);
+}
+.scrim.show .sheet { transform: none; }
+.sheet .btn, .vcard .btn { flex: none; font-size: 17px; }
+.sh-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; }
+.sh-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.sh-title { margin: 0; font-size: 27px; font-weight: 700; line-height: 1.05; text-wrap: balance; }
+.sh-sub { margin: 4px 0 0; font-size: 15px; color: var(--dim); }
+.x { flex: none; width: 44px; height: 44px; margin: -8px -8px 0 0; display: grid; place-items: center; background: none; border: 0; border-radius: 10px; color: var(--dim); }
+.x svg { width: 20px; height: 20px; display: block; }
+.row { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; column-gap: 10px; }
+.row .lbl { display: flex; align-items: center; gap: 7px; font-size: 16px; color: var(--dim); }
+.row .note { grid-column: 2; margin: 4px 0 0; font-size: 13px; color: var(--dim); }
+.prows { display: flex; flex-direction: column; gap: 6px; }
+.prow { grid-template-columns: 42px minmax(0, 1fr); column-gap: 8px; }
+.prow .seg button, .seg.two button { font-size: clamp(13px, 4.2vw, 16px); }
+.chip { width: 12px; height: 12px; border-radius: 50%; background: rgb(var(--pc)); }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; padding: 3px; background: var(--stage); border: 1px solid var(--rule); border-radius: 12px; }
+.seg button { height: 44px; padding: 0 2px; background: none; border: 0; border-radius: 9px; font-size: 16px; font-weight: 600; color: var(--dim); white-space: nowrap; }
+.seg button.on { background: var(--ink); color: #0c0e12; }
+.prow .seg button.on { background: rgb(var(--pc)); }
+.rules { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 11px; counter-reset: r; }
+.rules li { display: grid; grid-template-columns: 26px minmax(0, 1fr); column-gap: 10px; font-size: 16px; line-height: 1.35; }
+.rules li::before { counter-increment: r; content: counter(r); width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--deck2); border: 1px solid var(--rule); font-size: 15px; font-weight: 700; }
+.vcard {
+  width: 100%; max-width: 400px; max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;
+  padding: 22px 18px 18px; background: var(--deck); border: 1px solid var(--rule); border-radius: 16px;
+  transform: scale(.95); transition: transform .25s cubic-bezier(.2, .9, .3, 1.2);
+}
+.scrim.show .vcard { transform: none; }
+.vtitle { margin: 0; font-size: 48px; font-weight: 700; line-height: 1; color: rgb(var(--ac)); }
+.vtitle::after { content: ""; display: block; width: 58px; height: 5px; margin-top: 10px; background: rgb(var(--ac)); }
+.vsub, .vnote { margin: 0; font-size: 15px; color: var(--dim); }
+.vnote { font-size: 14px; }
+.vlist { list-style: none; margin: 0; padding: 0; }
+.vrow { display: grid; grid-template-columns: 18px 34px minmax(0, 1fr) auto; align-items: center; column-gap: 10px; min-height: 48px; border-top: 1px solid var(--rule); }
+.vrow:last-child { border-bottom: 1px solid var(--rule); }
+.vrow .rk { font-size: 19px; font-weight: 700; color: var(--dim); font-variant-numeric: tabular-nums; }
+.vrow .tab { width: 34px; height: 28px; padding-right: 7px; display: grid; place-items: center; background: rgb(var(--pc)); color: #0c0e12; -webkit-clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+.vrow .tab svg { width: 16px; height: 16px; fill: currentColor; display: block; }
+.vrow .nm { min-width: 0; font-size: 18px; font-weight: 600; }
+.vrow .nm small { margin-left: 7px; font-size: 14px; font-weight: 400; color: var(--dim); }
+.vrow .pts { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.vrow.first .pts { color: rgb(var(--pc)); }
+.vbtns { display: flex; gap: 8px; }
+.vbtns .btn { flex: 1 1 0; }
+
+@keyframes blink { 50% { opacity: .35; } }
+@keyframes dot { 0%, 60%, 100% { opacity: .25; } 30% { opacity: 1; } }
+@keyframes halo { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+@keyframes march { to { stroke-dashoffset: -24.56; } }
+@keyframes march2 { to { stroke-dashoffset: -23.56; } }
+@keyframes pop { 0% { transform: scale(.3); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes slam { 0% { transform: scale(1.7); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; } }
+@keyframes padin { 0% { transform: scale(.8); opacity: 0; } }
+@keyframes smash { to { transform: scale(1.5); opacity: 0; } }
+@keyframes fadein { 0% { opacity: 0; } }
+@keyframes glow { 0%, 100% { opacity: .18; } 50% { opacity: .6; } }
+@keyframes cap { 0% { fill: var(--tile); stroke-opacity: 0; } 35% { fill: rgb(255 255 255 / .8); } }
+
+@media (orientation: landscape) and (max-height: 540px) {
+  :root { --board: min(55vw, calc(var(--avh) * .92)); --w: 100vw; }
+  #app { grid-template-columns: var(--board) minmax(0, 1fr); column-gap: 14px; padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
+  .stage { grid-column: 1; grid-row: 1 / -1; }
+  .strip, .badges, .banner, .controls { grid-column: 2; }
+  .controls { grid-row: 5; }
+}
+@media (max-width: 339px) { .n2 .kind { display: none; } }
+@media (max-height: 700px) { .sh-sub { display: none; } }
+@media (max-height: 620px) { .row .note { display: none; } .sheet, .sh-body { gap: 6px; } .prows { gap: 4px; } .seg button { height: 42px; } .sheet { padding-top: 12px; } }
+/* the same two steps when a host frame leaves less height than the frame itself has */
+.h700 .sh-sub { display: none; }
+.h620 .row .note { display: none; } .h620 .sheet, .h620 .sh-body { gap: 6px; } .h620 .prows { gap: 4px; } .h620 .seg button { height: 42px; } .h620 .sheet { padding-top: 12px; }
+/* Inside a host page a swipe must be able to scroll that page, so the bars of a phone browser can fold away. */
+.embed, .embed body, .embed .sh-body { overscroll-behavior: auto; }
+/* Google Sites floats an info button over the bottom left corner of the screen: keep the buttons clear of it. */
+.sites #app { padding-bottom: 20px; }
+.sites .controls { padding-left: max(0px, calc(62px - (100vw - var(--w)) / 2 - var(--w) * .04)); }
+@media (orientation: landscape) and (max-height: 540px) { .sites .controls { padding-left: 0; } .sites #app { padding-left: 66px; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="strip">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M11 2.5v10.5h10.5" fill="none" stroke="rgb(255 95 86)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Cordon</span>
+    </div>
+    <div id="info" class="info"></div>
+  </header>
+
+  <section id="badges" class="badges" aria-label="Scores"></section>
+
+  <div id="banner" class="banner" role="status" aria-live="polite">
+    <span id="tag" class="tag"></span>
+    <span id="prompt" class="prompt"></span>
+    <span id="clock" class="clock" hidden></span>
+    <i id="tbar" class="tbar" hidden></i>
+  </div>
+
+  <main id="stage" class="stage">
+    <div id="board" class="board">
+      <svg id="svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 718 718" role="img" aria-label="Game board">
+        <defs>
+          <pattern id="hatch" width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="18" height="18" fill="#0f1116"/><rect width="7" height="18" fill="#1a1e26"/>
+          </pattern>
+          <radialGradient id="gloss" cx="0.35" cy="0.3" r="0.75">
+            <stop offset="0" stop-color="#fff" stop-opacity="0.55"/>
+            <stop offset="0.5" stop-color="#fff" stop-opacity="0"/>
+            <stop offset="1" stop-color="#000" stop-opacity="0.26"/>
+          </radialGradient>
+        </defs>
+        <g id="gBase"></g><g id="gCells"></g><g id="gPosts"></g><g id="gMarks"></g><g id="gWalls"></g><g id="gToks"></g><g id="gPad"></g>
+      </svg>
+      <div id="toast" class="toast" aria-hidden="true"></div>
+    </div>
+  </main>
+
+  <footer class="controls">
+    <button id="btnUndo" class="btn" type="button" disabled>Undo move</button>
+    <button id="btnRandom" class="btn primary" type="button" hidden>Randomize</button>
+    <button id="btnResults" class="btn primary" type="button" hidden>Results</button>
+    <button id="btnNew" class="btn" type="button">New game</button>
+    <button id="btnHelp" class="btn sq" type="button" aria-label="How to play">?</button>
+    <button id="btnMute" class="btn sq" type="button" aria-label="Turn sound off" aria-pressed="false"></button>
+  </footer>
+</div>
+
+<i id="probe" aria-hidden="true"></i>
+
+<div id="menu" class="scrim" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+  <div class="sheet">
+    <div class="sh-head">
+      <div>
+        <h1 id="menuTitle" class="sh-title">New game</h1>
+        <p class="sh-sub">Build walls, seal off territory, own the most squares.</p>
+      </div>
+      <button id="btnBack" class="x" type="button" aria-label="Back to the game" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    </div>
+    <div class="sh-body scrollable">
+    <div class="row"><span class="lbl">Rules</span><div id="segRule" class="seg two" role="group" aria-label="Rule set"></div><p id="ruleNote" class="note"></p></div>
+    <div class="row"><span class="lbl">Board</span><div id="segSize" class="seg" role="group" aria-label="Board size"></div><p id="sizeNote" class="note"></p></div>
+    <div class="row"><span class="lbl">Players</span><div id="segNp" class="seg" role="group" aria-label="Number of players"></div><p class="note">Each player is a human or a bot: easy, medium or hard.</p></div>
+    <div id="prows" class="prows"></div>
+    <div class="row"><span class="lbl">Timer</span><div id="segTimer" class="seg" role="group" aria-label="Turn timer"></div></div>
+    </div>
+    <button id="btnStart" class="btn primary" type="button">Start game</button>
+  </div>
+</div>
+
+<div id="help" class="scrim" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="sheet">
+    <div class="sh-head">
+      <h2 id="helpTitle" class="sh-title">How to play</h2>
+      <button id="btnHelpX" class="x" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    </div>
+    <div class="sh-body scrollable">
+    <ol class="rules">
+      <li><span><b>Move.</b> <span id="hMove"></span></span></li>
+      <li><span><b>Build.</b> Tap one side of that piece to build a wall there. Walls never come down.</span></li>
+      <li><span><b>Capture.</b> When walls and board edges seal off an area that holds only your pieces, every square inside is yours. Those pieces are locked in.</span></li>
+      <li><span><b>Shared and empty areas.</b> An area with rival pieces stays in play until walls split them apart. A sealed area with no pieces scores for nobody.<span id="hStuck"></span></span></li>
+      <li id="hBreakLi" hidden><span><b>Wall break.</b> Once per game you may smash one wall that stands in a piece's path and move through the gap. Squares you can only reach that way show a broken bar, and so does your badge until the break is used. A sealed-in piece can only move this way. When that is all you can do, you may skip instead.</span></li>
+      <li><span><b>Win.</b> The game ends when every piece is sealed off. Most squares wins. If squares are level, the largest single territory wins.</span></li>
+    </ol>
+    </div>
+    <button id="btnHelpOk" class="btn primary" type="button">Got it</button>
+  </div>
+</div>
+
+<div id="victory" class="scrim mid" role="dialog" aria-modal="true" aria-labelledby="vTitle">
+  <div class="vcard scrollable">
+    <h2 id="vTitle" class="vtitle"></h2>
+    <p id="vSub" class="vsub"></p>
+    <ol id="vList" class="vlist"></ol>
+    <p id="vNote" class="vnote" hidden></p>
+    <button id="btnAgain" class="btn primary" type="button">Play again</button>
+    <div class="vbtns">
+      <button id="btnSetup" class="btn" type="button">Change setup</button>
+      <button id="btnView" class="btn" type="button">View board</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+'use strict';
+
+/*<ENGINE>*/
+/* Rules engine and bots. No DOM access in this block. */
+const E = (function () {
+  const MAXT = 121, PEN = 2;      /* PEN: how many squares a bot thinks its one wall break is worth */
+  const _mark = new Uint8Array(MAXT), _stack = new Int16Array(MAXT), _cells = new Int16Array(MAXT);
+  const _q = new Int16Array(MAXT), _dd = new Int16Array(MAXT);
+  const _dist = [new Int16Array(MAXT), new Int16Array(MAXT), new Int16Array(MAXT), new Int16Array(MAXT)];
+  const now = function () { return typeof performance !== 'undefined' ? performance.now() : Date.now(); };
+
+  /* open[i] holds 4 bits: can a piece step up(1), right(2), down(4), left(8) from cell i.
+     rule 'ii' is the Devil's Plan set: square and round pieces that must move, and one wall break per player (brk). */
+  function makeState(N, np, rule) {
+    const T = N * N, open = new Uint8Array(T), ii = rule === 'ii';
+    for (let i = 0; i < T; i++) {
+      const r = (i / N) | 0, c = i % N;
+      open[i] = (r > 0 ? 1 : 0) | (c < N - 1 ? 2 : 0) | (r < N - 1 ? 4 : 0) | (c > 0 ? 8 : 0);
+    }
+    return { N: N, T: T, np: np, rule: ii ? 'ii' : 'classic', wb: ii ? 1 : 0, brk: new Uint8Array(np).fill(ii ? 1 : 0),
+      open: open, occ: new Uint8Array(T), tokens: [] };
+  }
+  function off(S, d) { return d === 0 ? -S.N : d === 1 ? 1 : d === 2 ? S.N : -1; }
+  function inside(S, i, d) { const N = S.N; return d === 0 ? i >= N : d === 1 ? i % N < N - 1 : d === 2 ? i < N * (N - 1) : i % N > 0; }
+  function setWall(S, i, d) { S.open[i] &= ~(1 << d); S.open[i + off(S, d)] &= ~(1 << (d ^ 2)); }
+  function clearWall(S, i, d) { S.open[i] |= 1 << d; S.open[i + off(S, d)] |= 1 << (d ^ 2); }
+  function addToken(S, p, pos, k) { S.tokens.push({ p: p, pos: pos, k: k | 0 }); S.occ[pos] = S.tokens.length; return S.tokens.length - 1; }
+  function popToken(S) { const t = S.tokens.pop(); S.occ[t.pos] = 0; }
+
+  /* Squares a piece can reach. Every step needs an empty square.
+     kind 0, classic piece: stay, or 1 to 2 steps that may turn.
+     kind 1, square piece:  1 or 2 steps in a straight line.
+     kind 2, round piece:   1 step, then optionally 1 more after a left or right turn.
+     via[i]  the square passed through on a two-step move, else -1.
+     wall[i] -1 for a clear path. With mayBreak, squares reached by smashing exactly one wall on the
+             way are listed too, and wall[i] names that wall as cell * 4 + side. Clear paths come first. */
+  function moveOptions(S, pos, k, mayBreak) {
+    const to = [], via = [], wall = [];
+    if (!k) { to.push(pos); via.push(-1); wall.push(-1); }
+    for (let pass = 0; pass < (mayBreak ? 2 : 1); pass++) {
+      for (let d = 0; d < 4; d++) {
+        if (!inside(S, pos, d)) continue;
+        const o1 = S.open[pos] >> d & 1;
+        if (!o1 && !pass) continue;
+        const a = pos + off(S, d);
+        if (S.occ[a]) continue;
+        const w1 = o1 ? -1 : pos * 4 + d;
+        if ((w1 < 0) === !pass && to.indexOf(a) < 0) { to.push(a); via.push(-1); wall.push(w1); }
+        for (let e = 0; e < 4; e++) {
+          if (k === 1 && e !== d) continue;                    /* squares never turn */
+          if (k === 2 && ((e ^ d) & 1) === 0) continue;        /* rounds have to turn for a second step */
+          if (!inside(S, a, e)) continue;
+          const o2 = S.open[a] >> e & 1;
+          if (!o2 && (!pass || w1 >= 0)) continue;             /* never more than one wall on the way */
+          const b = a + off(S, e);
+          if (b === pos || S.occ[b]) continue;
+          const w2 = o2 ? w1 : a * 4 + e;
+          if ((w2 < 0) === !pass && to.indexOf(b) < 0) { to.push(b); via.push(a); wall.push(w2); }
+        }
+      }
+    }
+    return { to: to, via: via, wall: wall };
+  }
+
+  /* Flood fill: split the board into enclosed regions and note which players stand in each.
+     free[p]: player p has an ordinary move.  brk[p]: p could still smash a wall with some piece. */
+  function regionsOf(S) {
+    const N = S.N, T = S.T, open = S.open, reg = new Int16Array(T).fill(-1), list = [];
+    const free = new Uint8Array(S.np), brk = new Uint8Array(S.np);
+    let any = false;
+    for (let s = 0; s < T; s++) {
+      if (reg[s] >= 0) continue;
+      const id = list.length, cells = [];
+      let sp = 0, mask = 0;
+      _stack[sp++] = s; reg[s] = id;
+      while (sp) {
+        const i = _stack[--sp]; cells.push(i);
+        const o = S.occ[i]; if (o) mask |= 1 << S.tokens[o - 1].p;
+        const m = open[i]; let j;
+        if (m & 1) { j = i - N; if (reg[j] < 0) { reg[j] = id; _stack[sp++] = j; } }
+        if (m & 2) { j = i + 1; if (reg[j] < 0) { reg[j] = id; _stack[sp++] = j; } }
+        if (m & 4) { j = i + N; if (reg[j] < 0) { reg[j] = id; _stack[sp++] = j; } }
+        if (m & 8) { j = i - 1; if (reg[j] < 0) { reg[j] = id; _stack[sp++] = j; } }
+      }
+      const single = mask !== 0 && (mask & (mask - 1)) === 0, contested = mask !== 0 && !single;
+      if (contested) { any = true; for (let p = 0; p < S.np; p++) if (mask >> p & 1) free[p] = 1; }
+      list.push({ id: id, cells: cells, size: cells.length, mask: mask, owner: single ? 31 - Math.clz32(mask) : -1, contested: contested });
+    }
+    if (any && S.rule === 'ii') {      /* here a piece has to move, so a boxed-in piece gives its owner no ordinary turn */
+      free.fill(0);
+      for (let t = 0; t < S.tokens.length; t++) {
+        const tk = S.tokens[t], hold = S.wb && S.brk[tk.p] > 0, live = list[reg[tk.pos]].contested;
+        if ((free[tk.p] || !live) && (brk[tk.p] || !hold)) continue;
+        const mo = moveOptions(S, tk.pos, tk.k, hold);
+        for (let i = 0; i < mo.to.length; i++) { if (mo.wall[i] >= 0) brk[tk.p] = 1; else if (live) free[tk.p] = 1; }
+      }
+    }
+    return { reg: reg, list: list, free: free, brk: brk, any: any };
+  }
+
+  /* Every move-and-wall a player may make. brk >= 0 marks a move that smashes that wall on the way. */
+  function legalActions(S, p, R) {
+    R = R || regionsOf(S);
+    const out = [], toks = S.tokens, hold = S.wb && S.brk[p] > 0;
+    for (let t = 0; t < toks.length; t++) {
+      const tk = toks[t];
+      if (tk.p !== p) continue;
+      const live = R.list[R.reg[tk.pos]].contested;
+      if (!live && !hold) continue;
+      const mo = moveOptions(S, tk.pos, tk.k, hold);
+      for (let k = 0; k < mo.to.length; k++) {
+        const w = mo.wall[k], to = mo.to[k];
+        if (w < 0 && !live) continue;                          /* a sealed-in piece can only leave by smashing a wall */
+        let m = S.open[to];
+        if (w >= 0) {                                          /* the gap it came through may be walled up again */
+          const wc = w >> 2, wd = w & 3;
+          if (wc === to) m |= 1 << wd; else if (wc + off(S, wd) === to) m |= 1 << (wd ^ 2);
+        }
+        for (let d = 0; d < 4; d++) if (m >> d & 1) out.push({ t: t, to: to, d: d, via: mo.via[k], from: tk.pos, brk: w });
+      }
+    }
+    return out;
+  }
+  function doAct(S, a) {
+    const tk = S.tokens[a.t]; a.from = tk.pos;
+    if (a.brk >= 0) { clearWall(S, a.brk >> 2, a.brk & 3); S.brk[tk.p]--; }
+    if (a.to !== tk.pos) { S.occ[tk.pos] = 0; S.occ[a.to] = a.t + 1; tk.pos = a.to; }
+    setWall(S, a.to, a.d);
+  }
+  function undoAct(S, a) {
+    const tk = S.tokens[a.t];
+    clearWall(S, a.to, a.d);
+    if (a.from !== tk.pos) { S.occ[tk.pos] = 0; S.occ[a.from] = a.t + 1; tk.pos = a.from; }
+    if (a.brk >= 0) { setWall(S, a.brk >> 2, a.brk & 3); S.brk[tk.p]++; }
+  }
+  /* Who moves next, searching from player `from`. must: the player has an ordinary move.
+     Otherwise all they can do is smash a wall or skip. passes is a bit mask of players who have
+     declined since the last move; once nobody is left to ask, the game is over (null). */
+  function nextTurn(S, R, from, passes) {
+    if (!R.any) return null;
+    const np = S.np;
+    let anyFree = false;
+    for (let p = 0; p < np; p++) if (R.free[p]) anyFree = true;
+    for (let k = 0; k < np; k++) {
+      const p = (from + k) % np;
+      if (R.free[p]) return { p: p, must: true };
+      if (R.brk[p] && (anyFree || !(passes >> p & 1))) return { p: p, must: false };
+    }
+    return null;
+  }
+
+  /* Area evaluation. Sealed single-player regions count in full; inside shared regions each square
+     goes (weighted by w) to whoever can walk to it first. Returns the number of shared regions. */
+  function evalInto(S, out, w) {
+    const N = S.N, T = S.T, np = S.np, open = S.open, occ = S.occ, toks = S.tokens;
+    for (let p = 0; p < np; p++) out[p] = 0;
+    _mark.fill(0, 0, T);
+    let contested = 0;
+    for (let s = 0; s < T; s++) {
+      if (_mark[s]) continue;
+      let sp = 0, n = 0, mask = 0;
+      _stack[sp++] = s; _mark[s] = 1;
+      while (sp) {
+        const i = _stack[--sp]; _cells[n++] = i;
+        const o = occ[i]; if (o) mask |= 1 << toks[o - 1].p;
+        const m = open[i]; let j;
+        if (m & 1) { j = i - N; if (!_mark[j]) { _mark[j] = 1; _stack[sp++] = j; } }
+        if (m & 2) { j = i + 1; if (!_mark[j]) { _mark[j] = 1; _stack[sp++] = j; } }
+        if (m & 4) { j = i + N; if (!_mark[j]) { _mark[j] = 1; _stack[sp++] = j; } }
+        if (m & 8) { j = i - 1; if (!_mark[j]) { _mark[j] = 1; _stack[sp++] = j; } }
+      }
+      if (!mask) continue;
+      if (!(mask & (mask - 1))) { out[31 - Math.clz32(mask)] += n; continue; }
+      contested++;
+      if (w <= 0) continue;
+      for (let p = 0; p < np; p++) {
+        if (!(mask >> p & 1)) continue;
+        const D = _dist[p]; let qh = 0, qt = 0;
+        for (let k = 0; k < n; k++) {
+          const c = _cells[k], o = occ[c];
+          if (o && toks[o - 1].p === p) { D[c] = 0; _q[qt++] = c; } else D[c] = 999;
+        }
+        while (qh < qt) {
+          const i = _q[qh++], nd = D[i] + 1, m = open[i]; let j;
+          if (m & 1) { j = i - N; if (D[j] > nd) { D[j] = nd; _q[qt++] = j; } }
+          if (m & 2) { j = i + 1; if (D[j] > nd) { D[j] = nd; _q[qt++] = j; } }
+          if (m & 4) { j = i + N; if (D[j] > nd) { D[j] = nd; _q[qt++] = j; } }
+          if (m & 8) { j = i - 1; if (D[j] > nd) { D[j] = nd; _q[qt++] = j; } }
+        }
+      }
+      for (let k = 0; k < n; k++) {
+        const c = _cells[k]; let best = 999, who = -1, ties = 0;
+        for (let p = 0; p < np; p++) {
+          if (!(mask >> p & 1)) continue;
+          const v = _dist[p][c];
+          if (v < best) { best = v; who = p; ties = 1; } else if (v === best) ties++;
+        }
+        if (ties === 1) out[who] += w;
+        else { const sh = w / ties; for (let p = 0; p < np; p++) if ((mask >> p & 1) && _dist[p][c] === best) out[p] += sh; }
+      }
+    }
+    return contested;
+  }
+  function val(out, np, p, end) {
+    let m = -1e9;
+    for (let q = 0; q < np; q++) if (q !== p && out[q] > m) m = out[q];
+    const v = out[p] - m;
+    return end ? v + (v > 0 ? 30 : v < 0 ? -30 : 0) : v;
+  }
+  function reach(S, from, maxD) {
+    const N = S.N, open = S.open; _mark.fill(0, 0, S.T);
+    let qh = 0, qt = 0; _q[qt++] = from; _mark[from] = 1; _dd[from] = 0;
+    while (qh < qt) {
+      const i = _q[qh++], d = _dd[i]; if (d >= maxD) continue;
+      const m = open[i]; let j;
+      if (m & 1) { j = i - N; if (!_mark[j]) { _mark[j] = 1; _dd[j] = d + 1; _q[qt++] = j; } }
+      if (m & 2) { j = i + 1; if (!_mark[j]) { _mark[j] = 1; _dd[j] = d + 1; _q[qt++] = j; } }
+      if (m & 4) { j = i + N; if (!_mark[j]) { _mark[j] = 1; _dd[j] = d + 1; _q[qt++] = j; } }
+      if (m & 8) { j = i - 1; if (!_mark[j]) { _mark[j] = 1; _dd[j] = d + 1; _q[qt++] = j; } }
+    }
+    return qt;
+  }
+  function nearOpp(S, cell, me) {
+    const N = S.N, r = (cell / N) | 0, c = cell % N, occ = S.occ, toks = S.tokens; let o;
+    if (r > 0 && (o = occ[cell - N]) && toks[o - 1].p !== me) return true;
+    if (r < N - 1 && (o = occ[cell + N]) && toks[o - 1].p !== me) return true;
+    if (c > 0 && (o = occ[cell - 1]) && toks[o - 1].p !== me) return true;
+    if (c < N - 1 && (o = occ[cell + 1]) && toks[o - 1].p !== me) return true;
+    return false;
+  }
+
+  /* The pick functions return a move, or null to skip when all the player could do is smash a wall. */
+  /* Easy: any legal move and wall. */
+  function pickEasy(S, me, rng) {
+    const R = regionsOf(S), acts = legalActions(S, me, R);
+    if (!acts.length || (!R.free[me] && rng() < 0.5)) return null;
+    return acts[(rng() * acts.length) | 0];
+  }
+  /* Medium: heads for open space and walls in rival pieces, judging one move deep. */
+  function pickMedium(S, me, rng) {
+    const np = S.np, R = regionsOf(S), acts = legalActions(S, me, R), out = new Float64Array(np);
+    if (!acts.length) return null;
+    evalInto(S, out, 0.8);
+    const area0 = val(out, np, me, false);
+    let best = null, bv = -1e9, bestArea = 0;
+    for (let x = 0; x < acts.length; x++) {
+      const a = acts[x];
+      doAct(S, a);
+      const end = evalInto(S, out, 0.8) === 0, area = val(out, np, me, end);
+      const space = reach(S, a.to, 4);
+      const nb = a.to + off(S, a.d), o = S.occ[nb];
+      let adj = 0;
+      if (o && S.tokens[o - 1].p !== me) adj = 2.5;
+      else if (nearOpp(S, a.to, me) || nearOpp(S, nb, me)) adj = 1;
+      const v = 0.5 * area + 0.25 * space + adj + rng() * 2.5 - (a.brk >= 0 ? PEN + 0.5 : 0);
+      undoAct(S, a);
+      if (v > bv) { bv = v; best = a; bestArea = area; }
+    }
+    if (!R.free[me] && bestArea - area0 < 3) return null;      /* sealed in: only break out for a clear gain */
+    return best;
+  }
+  /* Value for `me` after `q` makes the reply that is best for q (or skips, if q may). */
+  function afterReply(S, R, q, canSkip, me, base, out, W) {
+    const np = S.np, reps = legalActions(S, q, R);
+    let bq = -1e9, mine = base;
+    if (canSkip) { evalInto(S, out, W); bq = val(out, np, q, false); mine = val(out, np, me, false); }
+    for (let y = 0; y < reps.length; y++) {
+      const b = reps[y];
+      doAct(S, b);
+      const end = evalInto(S, out, W) === 0, vq = val(out, np, q, end) - (b.brk >= 0 ? PEN : 0), vm = val(out, np, me, end);
+      if (vq > bq + 1e-9 || (vq > bq - 1e-9 && vm < mine)) { bq = vq; mine = vm; }
+      undoAct(S, b);
+    }
+    return mine;
+  }
+  /* Hard: searches its own move, the next player's strongest replies and its own follow-up,
+     scoring every position by flood-fill area. */
+  function pickHard(S, me, rng, budget) {
+    const np = S.np, out = new Float64Array(np), W = 0.8;
+    const R0 = regionsOf(S), acts = legalActions(S, me, R0);
+    if (!acts.length) return null;
+    for (let x = 0; x < acts.length; x++) {
+      const a = acts[x];
+      doAct(S, a);
+      a.end = evalInto(S, out, W) === 0; a.v1 = val(out, np, me, a.end); a.v2 = a.v1; a.rnd = rng();
+      a.pen = a.brk >= 0 ? PEN : 0;
+      undoAct(S, a);
+    }
+    acts.sort(function (x, y) { return (y.v1 - y.pen - x.v1 + x.pen) || (x.rnd - y.rnd); });
+    const K1 = Math.min(acts.length, S.N <= 7 ? 16 : S.N <= 9 ? 12 : 10), K2 = S.N <= 7 ? 8 : S.N <= 9 ? 6 : 5, t0 = now();
+    let done = 0;
+    for (let k = 0; k < K1; k++) {
+      const a = acts[k];
+      done++;
+      if (a.end) continue;
+      doAct(S, a);
+      const R = regionsOf(S), t = nextTurn(S, R, (me + 1) % np, 0), q = t ? t.p : -1;
+      const reps = q < 0 ? [] : legalActions(S, q, R);
+      for (let y = 0; y < reps.length; y++) {
+        const b = reps[y];
+        doAct(S, b);
+        b.end = evalInto(S, out, W) === 0;
+        b.vq = val(out, np, q, b.end) - (b.brk >= 0 ? PEN : 0); b.vm = val(out, np, me, b.end);
+        undoAct(S, b);
+      }
+      if (q === me) {                  /* everyone else is boxed in, so the next move is mine again */
+        let top = a.v1;
+        for (let y = 0; y < reps.length; y++) { const v = reps[y].vm - (reps[y].brk >= 0 ? PEN : 0); if ((y === 0 && t.must) || v > top) top = v; }
+        undoAct(S, a);
+        a.v2 = top;
+        if (now() - t0 > budget) break;
+        continue;
+      }
+      reps.sort(function (x, y) { return (y.vq - x.vq) || (x.vm - y.vm); });
+      let worst = reps.length && t.must ? 1e9 : a.v1;          /* a rival who may skip leaves the position as it is */
+      for (let y = 0; y < reps.length && y < K2; y++) {
+        const b = reps[y];
+        let leaf = b.vm;
+        if (!b.end) {
+          doAct(S, b);
+          const R2 = regionsOf(S), t2 = nextTurn(S, R2, (q + 1) % np, 0);
+          if (t2 && t2.p === me) {
+            const mine = legalActions(S, me, R2);
+            let top = t2.must ? -1e9 : leaf;
+            for (let z = 0; z < mine.length; z++) {
+              const c = mine[z];
+              doAct(S, c);
+              const end = evalInto(S, out, W) === 0, v = val(out, np, me, end) - (c.brk >= 0 ? PEN : 0);
+              if (v > top) top = v;
+              undoAct(S, c);
+            }
+            if (mine.length) leaf = top;
+          }
+          undoAct(S, b);
+        }
+        if (leaf < worst) worst = leaf;
+      }
+      undoAct(S, a);
+      a.v2 = worst;
+      if (now() - t0 > budget) break;
+    }
+    let best = acts[0], bs = best.v2 - best.pen + 0.1 * best.v1;
+    for (let k = 1; k < done; k++) {
+      const s = acts[k].v2 - acts[k].pen + 0.1 * acts[k].v1;
+      if (s > bs + 1e-9) { bs = s; best = acts[k]; }
+    }
+    if (!R0.free[me]) {                /* sealed in: break out only if that beats sitting tight */
+      evalInto(S, out, W);
+      const v0 = val(out, np, me, false), t = nextTurn(S, R0, (me + 1) % np, 1 << me);
+      const stay = t && t.p !== me ? afterReply(S, R0, t.p, !t.must, me, v0, out, W) : v0;
+      if (best.v2 - best.pen <= stay + 0.5) return null;
+    }
+    return best;
+  }
+  function pick(S, p, level, rng, budget) {
+    if (level === 'hard') return pickHard(S, p, rng, budget || 220);
+    if (level === 'medium') return pickMedium(S, p, rng);
+    return pickEasy(S, p, rng);
+  }
+
+  /* Where a bot puts a starting piece. */
+  function place(S, me, level, rng, kind) {
+    const N = S.N, T = S.T, empt = [], out = new Float64Array(S.np), mid = (N - 1) / 2;
+    for (let i = 0; i < T; i++) if (!S.occ[i]) empt.push(i);
+    if (level === 'easy') return empt[(rng() * empt.length) | 0];
+    let best = empt[0], bv = -1e9;
+    for (let x = 0; x < empt.length; x++) {
+      const i = empt[x], r = (i / N) | 0, c = i % N, center = -(Math.abs(r - mid) + Math.abs(c - mid));
+      let v;
+      if (level === 'hard') {
+        addToken(S, me, i, kind); evalInto(S, out, 1); popToken(S);
+        v = val(out, S.np, me, false) + 0.05 * center + rng() * 0.3;
+      } else {
+        let md = 99;
+        for (let t = 0; t < S.tokens.length; t++) {
+          const q = S.tokens[t].pos, dist = Math.abs(((q / N) | 0) - r) + Math.abs(q % N - c);
+          if (dist < md) md = dist;
+        }
+        v = Math.min(md, 5) + 0.3 * center + rng() * 1.5;
+      }
+      if (v > bv) { bv = v; best = i; }
+    }
+    return best;
+  }
+
+  /* Random start: sample layouts and keep the one where everyone can reach the most even share. */
+  function layout(S, order, rng, kinds) {
+    const N = S.N, T = S.T, np = S.np, out = new Float64Array(np);
+    let best = null, bs = 1e9;
+    for (let trial = 0; trial < 60; trial++) {
+      const picks = [], used = new Uint8Array(T);
+      for (let i = 0; i < T; i++) if (S.occ[i]) used[i] = 1;
+      for (let k = 0; k < order.length; k++) {
+        let pos = -1;
+        for (let tries = 0; tries < 60 && pos < 0; tries++) {
+          const i = (rng() * T) | 0;
+          if (used[i]) continue;
+          const r = (i / N) | 0, c = i % N;
+          if ((r > 0 && used[i - N]) || (r < N - 1 && used[i + N]) || (c > 0 && used[i - 1]) || (c < N - 1 && used[i + 1])) continue;
+          pos = i;
+        }
+        if (pos < 0) for (let i = 0; i < T; i++) if (!used[i]) { pos = i; break; }
+        used[pos] = 1; picks.push(pos);
+      }
+      for (let k = 0; k < picks.length; k++) addToken(S, order[k], picks[k], kinds ? kinds[k] : 0);
+      evalInto(S, out, 1);
+      for (let k = 0; k < picks.length; k++) popToken(S);
+      let mx = -1e9, mn = 1e9;
+      for (let p = 0; p < np; p++) { if (out[p] > mx) mx = out[p]; if (out[p] < mn) mn = out[p]; }
+      if (mx - mn < bs) { bs = mx - mn; best = picks; }
+    }
+    return best;
+  }
+
+  /* Rivals shut in together with no move left: each piece keeps the square it stands on. */
+  function stuckCells(S, R) {
+    const out = [];
+    for (let t = 0; t < S.tokens.length; t++) {
+      const tk = S.tokens[t];
+      if (R.list[R.reg[tk.pos]].contested) out.push({ cell: tk.pos, p: tk.p });
+    }
+    return out;
+  }
+
+  return { makeState: makeState, setWall: setWall, clearWall: clearWall, addToken: addToken, popToken: popToken,
+    moveOptions: moveOptions, regionsOf: regionsOf, legalActions: legalActions, doAct: doAct, undoAct: undoAct,
+    nextTurn: nextTurn, evalInto: evalInto, val: val, pick: pick, place: place, layout: layout, stuckCells: stuckCells };
+})();
+/*</ENGINE>*/
+
+/* ---------- sound and haptics ---------- */
+const sfx = (function () {
+  let ctx = null, bus = null, muted = false, live = false;     /* live: the viewer has tapped, so sound and haptics are allowed */
+  try { muted = localStorage.getItem('cordon.mute') === '1'; } catch (e) {}
+  function ac() {
+    if (muted || !live) return null;
+    try {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        ctx = new AC(); bus = ctx.createGain(); bus.gain.value = 0.6; bus.connect(ctx.destination);
+      }
+      if (ctx.state === 'suspended') ctx.resume();
+      return ctx;
+    } catch (e) { return null; }
+  }
+  function tone(f, o) {
+    const c = ac(); if (!c) return;
+    try {
+      const t0 = c.currentTime + (o.at || 0), d = o.d || 0.12, osc = c.createOscillator(), g = c.createGain();
+      osc.type = o.type || 'sine';
+      osc.frequency.setValueAtTime(f, t0);
+      if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t0 + d);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(o.v || 0.2, t0 + (o.a || 0.008));
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+      osc.connect(g); g.connect(bus); osc.start(t0); osc.stop(t0 + d + 0.03);
+    } catch (e) {}
+  }
+  function noise(o) {
+    const c = ac(); if (!c) return;
+    try {
+      const d = o.d || 0.06, n = Math.max(1, Math.floor(c.sampleRate * d)), buf = c.createBuffer(1, n, c.sampleRate), ch = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / n);
+      const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+      src.buffer = buf; f.type = 'lowpass'; f.frequency.value = o.lp || 900; g.gain.value = o.v || 0.2;
+      src.connect(f); f.connect(g); g.connect(bus); src.start(c.currentTime + (o.at || 0));
+    } catch (e) {}
+  }
+  return {
+    get muted() { return muted; },
+    get live() { return live; },
+    setMuted: function (m) {
+      muted = m;
+      try { localStorage.setItem('cordon.mute', m ? '1' : '0'); } catch (e) {}
+      try { if (ctx) { if (m) ctx.suspend(); else ctx.resume(); } } catch (e) {}
+    },
+    unlock: function () { live = true; ac(); },
+    select: function () { tone(520, { to: 790, d: 0.07, type: 'triangle', v: 0.16 }); },
+    place: function () { tone(300, { to: 440, d: 0.09, type: 'triangle', v: 0.2 }); },
+    move: function () { tone(360, { to: 540, d: 0.1, type: 'sine', v: 0.2 }); },
+    undo: function () { tone(520, { to: 330, d: 0.1, type: 'triangle', v: 0.14 }); },
+    wall: function () {
+      tone(150, { to: 42, d: 0.2, type: 'sine', v: 0.65, a: 0.004 });
+      tone(96, { to: 60, d: 0.1, type: 'square', v: 0.05 });
+      noise({ d: 0.05, lp: 1500, v: 0.22 });
+    },
+    smash: function () {
+      noise({ d: 0.16, lp: 2600, v: 0.34 });
+      tone(210, { to: 48, d: 0.22, type: 'sawtooth', v: 0.16, a: 0.003 });
+      tone(900, { to: 300, at: 0.03, d: 0.09, type: 'square', v: 0.04 });
+    },
+    capture: function () {
+      [659.25, 783.99, 987.77, 1318.51].forEach(function (f, i) {
+        tone(f, { at: 0.06 + i * 0.075, d: 0.5, type: 'triangle', v: 0.16 });
+        tone(f * 2, { at: 0.06 + i * 0.075, d: 0.3, type: 'sine', v: 0.05 });
+      });
+    },
+    win: function () {
+      [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) { tone(f, { at: i * 0.12, d: 0.24, type: 'square', v: 0.07 }); });
+      [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach(function (f) { tone(f, { at: 0.5, d: 1.1, type: 'triangle', v: 0.1 }); });
+    },
+    tick: function () { tone(1100, { d: 0.035, type: 'square', v: 0.05 }); },
+    error: function () { tone(150, { to: 110, d: 0.09, type: 'sawtooth', v: 0.07 }); }
+  };
+})();
+function buzz(p) { try { if (sfx.live && navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
+
+/* ---------- game shell ---------- */
+const $ = function (id) { return document.getElementById(id); };
+const root = document.documentElement;
+const NSVG = 'http://www.w3.org/2000/svg';
+const U = 100, PAD = 9, AI_MS = 450;
+const PER = { 7: 2, 9: 3, 11: 4 };
+const KIND = { human: 'Human', easy: 'Easy bot', medium: 'Medium bot', hard: 'Hard bot' };
+const LEVEL = { human: 'Human', easy: 'Easy', medium: 'Medium', hard: 'Hard' };   /* short form; the badge icon already says bot */
+const SAVE_KEY = 'cordon.game', CFG_KEY = 'cordon.setup';
+const REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+const ICON = {
+  human: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="4.2"/><path d="M3.5 21.5c0-4.9 3.8-8 8.5-8s8.5 3.1 8.5 8z"/></svg>',
+  bot: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 2.5h2v4h-2z"/><path fill-rule="evenodd" d="M6 6.5h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-8a3 3 0 0 1 3-3zm2.6 5a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8zm6.8 0a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8z"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M7 10V8a5 5 0 0 1 10 0v2h.5a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5v-8A1.5 1.5 0 0 1 6.5 10zm2.2 0h5.6V8a2.8 2.8 0 0 0-5.6 0z"/></svg>',
+  son: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15 9a4.2 4.2 0 0 1 0 6M17.6 6.4a8 8 0 0 1 0 11.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  brk: '<svg viewBox="0 0 24 14" aria-hidden="true"><path d="M0 0h9l-3 7 3 7H0zM24 0h-9l-3 7 3 7h9z"/></svg>',
+  soff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>'
+};
+
+let cfg = { N: 7, np: 2, types: ['human', 'medium', 'medium', 'medium'], timer: 0, rule: 'classic' };
+let G = null, GEN = 0, PAUSED = false;
+let svg, gBase, gCells, gPosts, gMarks, gWalls, gToks, gPad;
+let cellEls = [], tokEls = [], badgeEls = [], lastWallEl = null, VB = 718, animTi = -1;
+
+function zeros(n) { const a = []; for (let i = 0; i < n; i++) a.push(0); return a; }
+function isBot(p) { return G.cfg.types[p] !== 'human'; }
+function cx(i) { return (i % G.S.N) * U + U / 2; }
+function cy(i) { return ((i / G.S.N) | 0) * U + U / 2; }
+function sv(tag, attrs, parent) {
+  const e = document.createElementNS(NSVG, tag);
+  if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function setCls(el, cls) { if (el.getAttribute('class') !== cls) el.setAttribute('class', cls); }
+
+/* one deferred game step at a time; it waits while a sheet is open */
+let pend = null;
+function arm() {
+  const p = pend;
+  p.id = setTimeout(function () { if (pend !== p) return; pend = null; if (p.gen === GEN) p.fn(); }, p.ms);
+}
+function cancelPend() { if (pend) { clearTimeout(pend.id); pend = null; } }
+function later(fn, ms) { cancelPend(); pend = { fn: fn, ms: ms, gen: GEN, id: 0 }; if (!PAUSED) arm(); }
+
+/* ---------- turn timer ---------- */
+const tm = { id: 0, end: 0, left: 0, total: 0, on: false, held: false, sec: -1 };
+function showClock(left) {
+  const c = $('clock'), b = $('tbar'), s = Math.max(0, Math.ceil(left / 1000));
+  c.hidden = false; b.hidden = false;
+  if (c.textContent !== String(s)) c.textContent = String(s);
+  c.classList.toggle('low', s <= 5);
+  b.style.transform = 'scaleX(' + Math.max(0, Math.min(1, left / tm.total)).toFixed(3) + ')';
+  return s;
+}
+function runTimer() {
+  tm.on = true; tm.held = false; tm.end = performance.now() + tm.left;
+  clearInterval(tm.id); tm.id = setInterval(tickTimer, 100); tickTimer();
+}
+function startTimer() {
+  stopTimer();
+  if (!G || !G.cfg.timer) return;
+  tm.total = G.cfg.timer * 1000; tm.left = tm.total; tm.sec = -1;
+  if (PAUSED || document.hidden) { tm.held = true; showClock(tm.left); } else runTimer();
+}
+function pauseTimer() {
+  if (!tm.on) return;
+  clearInterval(tm.id); tm.left = Math.max(0, tm.end - performance.now()); tm.on = false; tm.held = true;
+}
+function resumeTimer() { if (tm.held) runTimer(); }
+function stopTimer() {
+  clearInterval(tm.id); tm.on = false; tm.held = false;
+  $('clock').hidden = true; $('tbar').hidden = true;
+}
+function tickTimer() {
+  const left = tm.end - performance.now(), s = showClock(left);
+  if (s !== tm.sec) { if (tm.sec !== -1 && s <= 5 && s > 0) sfx.tick(); tm.sec = s; }
+  if (left > 0 || !G || G.busy) return;
+  stopTimer(); timeUp();
+}
+function timeUp() {
+  if (!G || G.phase !== 'play' || isBot(G.cur)) return;
+  toast('Time is up'); sfx.error(); buzz(30);
+  if (G.moved) {
+    const opts = [];
+    for (let d = 0; d < 4; d++) if (G.S.open[G.moved.to] >> d & 1) opts.push(d);
+    commitWall(opts[(Math.random() * opts.length) | 0]);
+  } else if (!G.must) skipTurn();
+  else {                              /* a random ordinary move: the clock never spends the player's wall break */
+    const acts = E.legalActions(G.S, G.cur, G.R).filter(function (a) { return a.brk < 0; });
+    if (acts.length) play(acts[(Math.random() * acts.length) | 0], 300);
+  }
+}
+
+/* ---------- board drawing ---------- */
+const GLYPH = [
+  function (g) { sv('circle', { class: 'glyph', r: 9.5 }, g); },
+  function (g) { sv('rect', { class: 'glyph', x: -8.5, y: -8.5, width: 17, height: 17, rx: 2 }, g); },
+  function (g) { sv('path', { class: 'glyph', d: 'M0 -11.5L11 8L-11 8Z' }, g); },
+  function (g) { sv('path', { class: 'glyph', d: 'M0 -12.5L12.5 0L0 12.5L-12.5 0Z' }, g); }
+];
+function buildBoard() {
+  const N = G.S.N, W = N * U;
+  VB = W + 2 * PAD;
+  svg.setAttribute('viewBox', (-PAD) + ' ' + (-PAD) + ' ' + VB + ' ' + VB);
+  [gBase, gCells, gPosts, gMarks, gWalls, gToks, gPad].forEach(function (g) { g.textContent = ''; });
+  cellEls = []; tokEls = []; lastWallEl = null; animTi = -1;
+  sv('rect', { class: 'b-base', x: -7, y: -7, width: W + 14, height: W + 14, rx: 9 }, gBase);
+  sv('rect', { class: 'b-rail', x: -3.5, y: -3.5, width: W + 7, height: W + 7, rx: 6 }, gBase);
+  for (let i = 0; i < N * N; i++) {
+    const r = (i / N) | 0, c = i % N;
+    cellEls.push(sv('rect', { class: 'cell', x: c * U + 4, y: r * U + 4, width: U - 8, height: U - 8, rx: 5 }, gCells));
+  }
+  for (let r = 1; r < N; r++) for (let c = 1; c < N; c++) sv('circle', { class: 'post', cx: c * U, cy: r * U, r: 5.5 }, gPosts);
+}
+function makeTok(ti, pop, delay) {
+  const tk = G.S.tokens[ti];
+  const g = sv('g', { class: 'tok pc' + tk.p, transform: 'translate(' + cx(tk.pos) + ',' + cy(tk.pos) + ')' }, gToks);
+  const inn = sv('g', { class: pop ? 'tin pop' : 'tin' }, g);
+  if (pop && delay) inn.style.animationDelay = delay + 'ms';
+  sv('circle', { class: 'halo', r: 44 }, inn);
+  if (tk.k === 1) {                 /* square piece */
+    sv('rect', { class: 'body', x: -28, y: -28, width: 56, height: 56, rx: 8 }, inn);
+    sv('rect', { class: 'gloss', x: -28, y: -28, width: 56, height: 56, rx: 8 }, inn);
+    sv('rect', { class: 'glyph', x: -9, y: -9, width: 18, height: 18, rx: 2 }, inn);
+    sv('circle', { class: 'ring', r: 45 }, inn);
+  } else {                          /* round piece, or a classic piece carrying its player mark */
+    sv('circle', { class: 'body', r: 31 }, inn);
+    sv('circle', { class: 'gloss', r: 31 }, inn);
+    if (tk.k === 2) sv('circle', { class: 'glyph', r: 9.5 }, inn); else GLYPH[tk.p](inn);
+    sv('circle', { class: 'ring', r: 43 }, inn);
+  }
+  tokEls[ti] = g;
+}
+function makeWall(w, fresh) {
+  const N = G.S.N, r = (w.i / N) | 0, c = w.i % N;
+  let x, y, rot = 0;
+  if (w.d === 0) { x = c * U + 50; y = r * U; }
+  else if (w.d === 2) { x = c * U + 50; y = (r + 1) * U; }
+  else if (w.d === 1) { x = (c + 1) * U; y = r * U + 50; rot = 90; }
+  else { x = c * U; y = r * U + 50; rot = 90; }
+  if (lastWallEl) setCls(lastWallEl, lastWallEl.getAttribute('class').replace(' new', '').replace(' last', ''));
+  const g = sv('g', { class: 'wall pc' + w.p + (fresh ? ' new last' : ''), transform: 'translate(' + x + ',' + y + ') rotate(' + rot + ')' }, gWalls);
+  const inn = sv('g', { class: 'win' }, g);
+  sv('line', { class: 'wg', x1: -50, y1: 0, x2: 50, y2: 0 }, inn);
+  sv('line', { class: 'wm', x1: -50, y1: 0, x2: 50, y2: 0 }, inn);
+  sv('line', { class: 'wc', x1: -50, y1: 0, x2: 50, y2: 0 }, inn);
+  w.el = g;
+  if (fresh) lastWallEl = g;
+}
+function animateTok(ti, cells, done) {
+  const el = tokEls[ti], gen = GEN, pts = cells.map(function (c) { return [cx(c), cy(c)]; });
+  const last = pts[pts.length - 1], total = REDUCED ? 0 : 115 * (pts.length - 1) + 40, t0 = performance.now();
+  let over = false;
+  animTi = ti;
+  function fin() {
+    if (over || gen !== GEN) return;
+    over = true; animTi = -1;
+    el.setAttribute('transform', 'translate(' + last[0] + ',' + last[1] + ')');
+    done();
+  }
+  if (!total) { fin(); return; }
+  setTimeout(fin, total + 500);   /* safety net if frames are throttled */
+  (function frame() {
+    if (over || gen !== GEN) return;
+    const t = Math.min(1, (performance.now() - t0) / total), e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    const f = e * (pts.length - 1), k = Math.min(pts.length - 2, f | 0), u = f - k;
+    el.setAttribute('transform', 'translate(' + (pts[k][0] + (pts[k + 1][0] - pts[k][0]) * u).toFixed(1) + ',' + (pts[k][1] + (pts[k + 1][1] - pts[k][1]) * u).toFixed(1) + ')');
+    if (t < 1) requestAnimationFrame(frame); else fin();
+  })();
+}
+function edgeLine(i, d) {           /* end points of the wall on side d of cell i */
+  const N = G.S.N, r = (i / N) | 0, c = i % N;
+  if (d === 0) return [c * U, r * U, (c + 1) * U, r * U];
+  if (d === 2) return [c * U, (r + 1) * U, (c + 1) * U, (r + 1) * U];
+  if (d === 1) return [(c + 1) * U, r * U, (c + 1) * U, (r + 1) * U];
+  return [c * U, r * U, c * U, (r + 1) * U];
+}
+function drawMarks() {
+  gMarks.textContent = '';
+  if (!(G.phase === 'play' && G.sel >= 0 && !G.moved && !G.busy && !isBot(G.cur))) return;
+  const origin = G.S.tokens[G.sel].pos;
+  G.dests.to.forEach(function (cell, k) {
+    if (cell === origin) return;
+    const x = cx(cell), y = cy(cell), w = G.dests.wall[k];
+    if (w < 0) {
+      sv('rect', { class: 'mkb', x: x - 46, y: y - 46, width: 92, height: 92, rx: 5 }, gMarks);
+      sv('circle', { class: 'mkd', cx: x, cy: y, r: 13 }, gMarks);
+      return;
+    }
+    /* reached by smashing a wall: dashed square, a broken bar, and a glow on the wall that would go */
+    const e = edgeLine(w >> 2, w & 3);
+    sv('line', { class: 'mkw', x1: e[0], y1: e[1], x2: e[2], y2: e[3] }, gMarks);
+    sv('rect', { class: 'mkx', x: x - 45, y: y - 45, width: 90, height: 90, rx: 5 }, gMarks);
+    sv('path', { class: 'mki', d: 'M' + (x - 24) + ' ' + (y - 7) + 'h18l-6 7 6 7h-18zM' + (x + 24) + ' ' + (y - 7) + 'h-18l-6 7 6 7h18z' }, gMarks);
+  });
+}
+/* Wall chooser: four big wedges around the piece. Taps are resolved by quadrant, so each side
+   has a touch area well over 44 by 44 px even on the 11x11 board. */
+function drawPad() {
+  gPad.textContent = '';
+  if (!(G.phase === 'play' && G.moved && !G.busy && !isBot(G.cur))) return;
+  const S = G.S, cell = G.moved.to, box = svg.getBoundingClientRect();
+  const upx = (Math.min(box.width, box.height) || 320) / VB;       /* screen px per board unit */
+  const a = 36, m = 7, b = Math.max(120, 50 + 36 / upx);
+  G.padHit = Math.max(50 + 46 / upx, 70 / upx);
+  const g0 = sv('g', { transform: 'translate(' + cx(cell) + ',' + cy(cell) + ')' }, gPad);
+  const g1 = sv('g', { class: 'padin' }, g0);
+  const hw = 7 / upx, yc = -(50 + (b - 50) * 0.6);
+  for (let d = 0; d < 4; d++) {
+    if (!(S.open[cell] >> d & 1)) continue;
+    const g = sv('g', { transform: 'rotate(' + d * 90 + ')' }, g1);
+    sv('path', { class: 'pw', d: 'M' + (m - a) + ' ' + (-a) + 'L' + (a - m) + ' ' + (-a) + 'L' + (b - m) + ' ' + (-b) + 'L' + (m - b) + ' ' + (-b) + 'Z' }, g);
+    sv('line', { class: 'pg', x1: -37, y1: -50, x2: 37, y2: -50 }, g);
+    sv('line', { class: 'pb', x1: -37, y1: -50, x2: 37, y2: -50 }, g);
+    sv('path', { class: 'pch', 'stroke-width': (2.4 / upx).toFixed(1), d: 'M' + (-hw).toFixed(1) + ' ' + (yc + hw * 0.55).toFixed(1) + 'L0 ' + (yc - hw * 0.55).toFixed(1) + 'L' + hw.toFixed(1) + ' ' + (yc + hw * 0.55).toFixed(1) }, g);
+  }
+}
+/* Devil's Plan setup: after tapping a square, choose which of your shapes goes there */
+function drawPick() {
+  if (!(G.phase === 'place' && G.pick && !G.busy && !isBot(G.cur))) return;
+  const W = G.S.N * U, cell = G.pick.cell, box = svg.getBoundingClientRect();
+  const upx = (Math.min(box.width, box.height) || 320) / VB;
+  const bw = Math.max(96, 52 / upx), gap = Math.max(8, 6 / upx), tw = 2 * bw + gap, k = bw / 96;
+  const x = Math.min(Math.max(cx(cell) - tw / 2, 4), W - tw - 4);
+  let y = cy(cell) - 62 - bw;
+  if (y < 4) y = cy(cell) + 62;                   /* above the square, or below it near the top edge */
+  G.pick.box = { x: x, y: y, bw: bw, bh: bw, gap: gap };
+  sv('rect', { class: 'mkb', x: cx(cell) - 46, y: cy(cell) - 46, width: 92, height: 92, rx: 5 }, gPad);
+  const g = sv('g', { class: 'pickin' }, gPad);
+  for (let i = 0; i < 2; i++) {                    /* round on the left, square on the right */
+    const bx = x + i * (bw + gap), mx = bx + bw / 2, my = y + bw / 2;
+    sv('rect', { class: 'pk', x: bx, y: y, width: bw, height: bw, rx: 14 * k }, g);
+    if (i === 0) { sv('circle', { class: 'pki', cx: mx, cy: my, r: 29 * k }, g); sv('circle', { class: 'pkd', cx: mx, cy: my, r: 9 * k }, g); }
+    else {
+      sv('rect', { class: 'pki', x: mx - 26 * k, y: my - 26 * k, width: 52 * k, height: 52 * k, rx: 8 * k }, g);
+      sv('rect', { class: 'pkd', x: mx - 8.5 * k, y: my - 8.5 * k, width: 17 * k, height: 17 * k, rx: 2 * k }, g);
+    }
+  }
+}
+
+/* ---------- HUD ---------- */
+function buildBadges() {
+  const host = $('badges'), c = G.cfg;
+  host.className = 'badges n' + c.np + (G.S.wb ? ' wbon' : ''); host.textContent = ''; badgeEls = [];
+  for (let p = 0; p < c.np; p++) {
+    const b = document.createElement('div');
+    b.className = 'badge pc' + p;
+    b.innerHTML = '<span class="tab">' + (c.types[p] === 'human' ? ICON.human : ICON.bot) + '<i class="wb">' + ICON.brk + '</i></span>' +
+      '<span class="who"><span class="nm">P' + (p + 1) + '<span class="lk">' + ICON.lock + '</span></span><span class="kind">' + LEVEL[c.types[p]] + '</span></span>' +
+      '<span class="sc">0</span>';
+    host.appendChild(b);
+    badgeEls.push({ root: b, sc: b.querySelector('.sc') });
+  }
+}
+function ranking() {
+  const arr = [];
+  for (let p = 0; p < G.cfg.np; p++) arr.push({ p: p, s: G.scores[p], l: G.largest[p], rank: 0 });
+  arr.sort(function (x, y) { return (y.s - x.s) || (y.l - x.l) || (x.p - y.p); });
+  arr.forEach(function (x, i) { x.rank = i && x.s === arr[i - 1].s && x.l === arr[i - 1].l ? arr[i - 1].rank : i + 1; });
+  return arr;
+}
+function winners() { return ranking().filter(function (x) { return x.rank === 1; }); }
+function setBanner() {
+  const p = G.cur;
+  let tag = p >= 0 ? 'P' + (p + 1) : '', t = '', dots = false;
+  if (G.demo) { tag = 'Demo'; t = 'Set up your game below'; }
+  else if (G.phase === 'place') {
+    if (isBot(p)) { t = 'Placing a piece'; dots = true; }
+    else if (G.pick) t = 'Pick round or square';
+    else {
+      let k = 1;
+      G.S.tokens.forEach(function (tk) { if (tk.p === p) k++; });
+      const left = G.cfg.rule === 'ii' ? shapesLeft(p) : [1, 1];
+      t = 'Place a ' + (left[0] && left[1] ? '' : left[0] ? 'round ' : 'square ') + 'piece (' + k + ' of ' + G.per + ')';
+    }
+  } else if (G.phase === 'play') {
+    if (isBot(p)) { t = G.moved ? 'Building a wall' : 'Thinking'; dots = true; }
+    else t = G.moved ? 'Tap an edge to build a wall' : G.sel >= 0 ? 'Tap a glowing square' : G.must ? 'Tap a piece' : 'Break a wall, or skip';
+  } else {
+    const w = winners();
+    tag = 'End'; t = w.length === 1 ? 'Game over. P' + (w[0].p + 1) + ' wins' : 'Game over. It is a draw';
+  }
+  const key = tag + '|' + t + '|' + dots, pr = $('prompt');
+  if (pr.getAttribute('data-k') !== key) {
+    pr.setAttribute('data-k', key);
+    $('tag').textContent = tag;
+    pr.textContent = t;
+    if (dots) { const s = document.createElement('span'); s.className = 'dots'; s.innerHTML = '<i></i><i></i><i></i>'; pr.appendChild(s); }
+  }
+  $('info').textContent = G.demo ? '' : G.phase === 'place' ? 'Setup' : G.phase === 'play' ? 'Turn ' + G.turn : 'Final';
+}
+function holdsBreak(p) { return !!G.S.wb && G.S.brk[p] > 0; }
+/* the squares a piece may go to right now. A sealed-in piece can only leave by smashing a wall */
+function optionsFor(ti) {
+  const tk = G.S.tokens[ti], live = G.R.list[G.R.reg[tk.pos]].contested;
+  const mo = E.moveOptions(G.S, tk.pos, tk.k, holdsBreak(tk.p)), out = { to: [], via: [], wall: [] };
+  for (let i = 0; i < mo.to.length; i++) if (mo.wall[i] >= 0 || live) { out.to.push(mo.to[i]); out.via.push(mo.via[i]); out.wall.push(mo.wall[i]); }
+  return out;
+}
+function canMove(ti) { return optionsFor(ti).to.length > 0; }
+function render() {
+  if (!G) return;
+  const S = G.S, p = G.cur, playing = G.phase === 'play', human = p >= 0 && !isBot(p);
+  let acp = p;
+  if (G.phase === 'over') { const w = winners(); acp = w.length === 1 ? w[0].p : -1; }
+  root.style.setProperty('--ac', acp >= 0 ? 'var(--c' + acp + ')' : '243 241 234');
+  badgeEls.forEach(function (b, i) {
+    const s = String(G.scores[i]);
+    if (b.sc.textContent !== s) b.sc.textContent = s;
+    b.root.classList.toggle('on', G.phase !== 'over' && i === p);
+    b.root.classList.toggle('sealed', playing && !G.R.free[i]);
+    b.root.classList.toggle('think', G.phase !== 'over' && i === p && G.busy && isBot(i));
+    b.root.classList.toggle('nobrk', !holdsBreak(i));
+  });
+  setBanner();
+  S.tokens.forEach(function (tk, ti) {
+    const el = tokEls[ti]; if (!el) return;
+    const free = playing && G.R.list[G.R.reg[tk.pos]].contested;
+    let cls = 'tok pc' + tk.p + (tk.k === 1 ? ' sq' : '');
+    if (ti === G.sel) cls += ' sel';
+    else if (playing && human && !G.busy && !G.moved && tk.p === p && canMove(ti)) cls += ' can';
+    if (G.phase === 'over' || (playing && !free)) cls += ' lock';
+    setCls(el, cls);
+    if (ti !== animTi) el.setAttribute('transform', 'translate(' + cx(tk.pos) + ',' + cy(tk.pos) + ')');
+  });
+  drawMarks(); drawPad(); drawPick();
+  const live = !G.demo;
+  $('btnRandom').hidden = !(live && G.phase === 'place');
+  $('btnResults').hidden = !(live && G.phase === 'over');
+  const idle = live && playing && human && !G.busy, skip = idle && !G.must && G.sel < 0 && !G.moved, bu = $('btnUndo');
+  bu.hidden = live && G.phase !== 'play';
+  if (bu.textContent !== (skip ? 'Skip turn' : 'Undo move')) bu.textContent = skip ? 'Skip turn' : 'Undo move';
+  bu.disabled = !(skip || (idle && (G.sel >= 0 || !!G.moved)));
+}
+let toastT = 0;
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('show'); }, 1500);
+}
+function nope() { sfx.error(); }
+
+/* ---------- game flow ---------- */
+/* pieces per player: by board size for classic rules. Devil's Plan: two of each shape with two players, else one of each */
+function perPlayer(c) { return c.rule === 'ii' ? (c.np === 2 ? 4 : 2) : PER[c.N]; }
+function blank(c, S) {
+  const order = [], per = perPlayer(c);
+  for (let k = 0; k < per; k++) for (let j = 0; j < c.np; j++) order.push(k % 2 ? c.np - 1 - j : j);   /* snake order */
+  return { cfg: c, S: S, order: order, per: per, oi: 0, phase: 'place', cur: order[0], must: true, passes: 0, pick: null,
+    sel: -1, dests: null, moved: null, busy: false,
+    walls: [], R: E.regionsOf(S), owner: new Int8Array(S.T).fill(-1), scores: zeros(c.np), largest: zeros(c.np),
+    turn: 0, padHit: 150, demo: false, stuck: 0 };
+}
+function shapesLeft(p) {          /* [round, square] pieces this player has still to place */
+  const half = G.per / 2; let r = half, q = half;
+  G.S.tokens.forEach(function (tk) { if (tk.p === p) { if (tk.k === 2) r--; else if (tk.k === 1) q--; } });
+  return [r, q];
+}
+function randomKind(p) {          /* a shape this player still has, picked at random */
+  if (G.cfg.rule !== 'ii') return 0;
+  const left = shapesLeft(p);
+  return left[0] && left[1] ? (Math.random() < 0.5 ? 2 : 1) : left[0] ? 2 : 1;
+}
+function newGame() {
+  GEN++; cancelPend(); stopTimer(); hideVictory();
+  const c = { N: cfg.N, np: cfg.np, types: cfg.types.slice(0, cfg.np), timer: cfg.timer, rule: cfg.rule === 'ii' ? 'ii' : 'classic' };
+  G = blank(c, E.makeState(c.N, c.np, c.rule));
+  buildBoard(); buildBadges(); stepPlace();
+}
+function stepPlace() {
+  if (G.oi >= G.order.length) { startPlay(); return; }
+  G.cur = G.order[G.oi]; G.pick = null;
+  save();
+  if (isBot(G.cur)) {
+    G.busy = true; render();
+    later(function () { const kind = randomKind(G.cur); placeToken(E.place(G.S, G.cur, G.cfg.types[G.cur], Math.random, kind), kind); }, AI_MS);
+  } else { G.busy = false; render(); }
+}
+function placeToken(pos, kind) {
+  G.pick = null;
+  makeTok(E.addToken(G.S, G.cur, pos, kind), true, 0);
+  sfx.place();
+  G.oi++; stepPlace();
+}
+function randomize() {
+  if (!G || G.demo || G.phase !== 'place') return;
+  cancelPend(); G.pick = null;
+  const rest = G.order.slice(G.oi), kinds = [], left = [];
+  for (let p = 0; p < G.cfg.np; p++) left.push(shapesLeft(p));
+  rest.forEach(function (p) {
+    if (G.cfg.rule !== 'ii') { kinds.push(0); return; }
+    const l = left[p], kind = l[0] && l[1] ? (Math.random() < 0.5 ? 2 : 1) : l[0] ? 2 : 1;
+    l[kind === 2 ? 0 : 1]--; kinds.push(kind);
+  });
+  const picks = E.layout(G.S, rest, Math.random, kinds);
+  picks.forEach(function (pos, k) { makeTok(E.addToken(G.S, rest[k], pos, kinds[k]), true, k * 45); });
+  G.oi = G.order.length;
+  sfx.place(); buzz(15);
+  startPlay();
+}
+function startPlay() { G.phase = 'play'; G.turn = 0; G.R = E.regionsOf(G.S); advance(0); }
+function advance(from) {
+  const t = E.nextTurn(G.S, G.R, from, G.passes);
+  if (!t) { endGame(); return; }
+  G.cur = t.p; G.must = t.must; G.sel = -1; G.dests = null; G.moved = null;
+  if (isBot(t.p) && !t.must) {        /* a sealed-in bot decides at once whether to smash a wall, so it never slows the game */
+    const a = E.pick(G.S, t.p, G.cfg.types[t.p], Math.random, 220);
+    if (!a) { G.passes |= 1 << t.p; advance((t.p + 1) % G.cfg.np); return; }
+    G.turn++; save(); G.busy = true; render();
+    later(function () { play(a, AI_MS); }, AI_MS);
+    return;
+  }
+  G.turn++; save();
+  if (isBot(t.p)) { G.busy = true; render(); later(botTurn, AI_MS); }
+  else { G.busy = false; render(); startTimer(); }
+}
+function botTurn() {
+  const a = E.pick(G.S, G.cur, G.cfg.types[G.cur], Math.random, 220);
+  if (!a) { skipTurn(); return; }
+  play(a, AI_MS);
+}
+function skipTurn() {             /* only possible when all the player could do is smash a wall */
+  const p = G.cur;
+  stopTimer();
+  G.passes |= 1 << p; G.sel = -1; G.dests = null; G.moved = null;
+  advance((p + 1) % G.cfg.np);
+}
+function edgeKey(i, d) {          /* one id per wall position, whichever side names it */
+  return d === 1 ? i * 2 : d === 2 ? i * 2 + 1 : d === 3 ? (i - 1) * 2 : (i - G.S.N) * 2 + 1;
+}
+/* take a wall off the board for a move in progress. revertBreak puts it back if the move is undone */
+function applyBreak(w) {
+  const i = w >> 2, d = w & 3, key = edgeKey(i, d);
+  let rec = null;
+  G.walls.forEach(function (x) { if (edgeKey(x.i, x.d) === key) rec = x; });
+  E.clearWall(G.S, i, d);
+  if (rec && rec.el) setCls(rec.el, 'wall pc' + rec.p + ' smash');
+  sfx.smash(); buzz(25);
+  return { i: i, d: d, rec: rec };
+}
+function revertBreak(b) {
+  E.setWall(G.S, b.i, b.d);
+  if (b.rec && b.rec.el) setCls(b.rec.el, 'wall pc' + b.rec.p);
+}
+/* run a whole move for a bot, or for a human who ran out of time */
+function play(a, wallDelay) {
+  const S = G.S, tk = S.tokens[a.t], from = tk.pos;
+  G.sel = a.t; G.dests = null; G.moved = null; G.busy = true;
+  const brk = a.brk >= 0 ? applyBreak(a.brk) : null;
+  const then = function () {
+    G.moved = { ti: a.t, from: from, to: a.to, brk: brk };
+    render();
+    later(function () { commitWall(a.d); }, wallDelay);
+  };
+  if (a.to !== from) {
+    S.occ[from] = 0; S.occ[a.to] = a.t + 1; tk.pos = a.to;
+    if (!brk) sfx.move();
+    render();
+    animateTok(a.t, a.via >= 0 ? [from, a.via, a.to] : [from, a.to], then);
+  } else { render(); then(); }
+}
+function selectTok(ti) {
+  G.sel = ti; G.dests = optionsFor(ti);
+  sfx.select(); buzz(15); render();
+}
+function chooseDest(k) {
+  const S = G.S, ti = G.sel, tk = S.tokens[ti], from = tk.pos, to = G.dests.to[k], via = G.dests.via[k], w = G.dests.wall[k];
+  G.moved = { ti: ti, from: from, to: to, brk: w >= 0 ? applyBreak(w) : null };
+  buzz(15);
+  if (to === from) { sfx.select(); render(); return; }
+  S.occ[from] = 0; S.occ[to] = ti + 1; tk.pos = to;
+  G.busy = true;
+  if (w < 0) sfx.move();
+  render();
+  animateTok(ti, via >= 0 ? [from, via, to] : [from, to], function () { G.busy = false; render(); });
+}
+function undo() {
+  if (!G || G.demo || G.phase !== 'play' || G.busy || isBot(G.cur)) return;
+  if (G.moved) {
+    const S = G.S, m = G.moved, tk = S.tokens[m.ti], went = m.to !== m.from;
+    G.moved = null; G.sel = m.ti;
+    sfx.undo(); buzz(15);
+    if (went) { S.occ[m.to] = 0; S.occ[m.from] = m.ti + 1; tk.pos = m.from; }
+    if (m.brk) revertBreak(m.brk);
+    G.dests = optionsFor(m.ti);
+    if (went) { G.busy = true; render(); animateTok(m.ti, [m.to, m.from], function () { G.busy = false; render(); }); }
+    else render();
+  } else if (G.sel >= 0) { G.sel = -1; G.dests = null; sfx.undo(); render(); }
+  else if (!G.must) { sfx.undo(); buzz(15); skipTurn(); }
+}
+function refresh(origin, animate) {
+  const S = G.S, N = S.N, R = G.R = E.regionsOf(S), np = G.cfg.np, sc = zeros(np), lg = zeros(np);
+  const or = (origin / N) | 0, oc = origin % N;
+  let cap = false;
+  R.list.forEach(function (rg) {
+    if (rg.owner >= 0) { sc[rg.owner] += rg.size; if (rg.size > lg[rg.owner]) lg[rg.owner] = rg.size; }
+    const v = rg.owner >= 0 ? rg.owner : rg.mask === 0 ? -2 : -1;
+    rg.cells.forEach(function (c) {
+      if (G.owner[c] === v) return;
+      G.owner[c] = v;
+      const el = cellEls[c];
+      if (v === -1) { el.setAttribute('class', 'cell'); el.style.animationDelay = ''; return; }   /* back in play after a wall break */
+      el.setAttribute('class', 'cell ' + (v >= 0 ? 'own pc' + v : 'neu') + (animate ? ' cap' : ''));
+      el.style.animationDelay = animate ? (Math.abs(((c / N) | 0) - or) + Math.abs(c % N - oc)) * 45 + 'ms' : '';
+      if (v >= 0) cap = true;
+    });
+  });
+  G.scores = sc; G.largest = lg;
+  if (cap && animate) { sfx.capture(); buzz([18, 40, 18]); }
+  return cap;
+}
+function commitWall(d) {
+  const m = G.moved, p = G.cur;
+  stopTimer();
+  if (m.brk) {                        /* the smashed wall is gone for good and the player's one break is spent */
+    const k = G.walls.indexOf(m.brk.rec);
+    if (k >= 0) G.walls.splice(k, 1);
+    if (m.brk.rec && m.brk.rec.el && m.brk.rec.el.parentNode) m.brk.rec.el.parentNode.removeChild(m.brk.rec.el);
+    G.S.brk[p] = 0;
+  }
+  E.setWall(G.S, m.to, d);
+  const w = { i: m.to, d: d, p: p };
+  G.walls.push(w); makeWall(w, true);
+  sfx.wall();
+  G.moved = null; G.sel = -1; G.dests = null; G.busy = true; G.passes = 0;
+  const cap = refresh(m.to, true);
+  render();
+  later(function () { advance((p + 1) % G.cfg.np); }, cap ? 700 : 280);
+}
+/* Devil's Plan rules: rivals shut in together with no move left each keep the square they stand on */
+function settle(animate) {
+  G.stuck = 0;
+  if (!G.R.any) return;
+  E.stuckCells(G.S, G.R).forEach(function (x) {
+    G.stuck++;
+    if (G.owner[x.cell] === x.p) return;
+    G.owner[x.cell] = x.p; G.scores[x.p]++;
+    if (G.largest[x.p] < 1) G.largest[x.p] = 1;
+    cellEls[x.cell].setAttribute('class', 'cell own pc' + x.p + (animate ? ' cap' : ''));
+    cellEls[x.cell].style.animationDelay = '';
+  });
+}
+function endGame() {
+  stopTimer();
+  settle(true);
+  G.phase = 'over'; G.cur = -1; G.busy = false; G.sel = -1; G.dests = null; G.moved = null;
+  save(); render();
+  later(function () { showVictory(); sfx.win(); buzz([30, 60, 30, 60, 60]); }, 650);
+}
+
+/* ---------- taps on the board ---------- */
+function onBoardTap(ev) {
+  if (!G || G.demo || PAUSED) return;
+  sfx.unlock();
+  const b = svg.getBoundingClientRect(), size = Math.min(b.width, b.height);
+  if (!size) return;
+  const ux = (ev.clientX - (b.left + (b.width - size) / 2)) / size * VB - PAD;
+  const uy = (ev.clientY - (b.top + (b.height - size) / 2)) / size * VB - PAD;
+  tapAt(ux, uy, size / VB);
+}
+function tapAt(ux, uy, upx) {
+  const S = G.S, N = S.N, W = N * U;
+  if (G.busy || G.cur < 0 || isBot(G.cur)) return;
+  const inside = ux >= 0 && uy >= 0 && ux < W && uy < W;
+  const cell = inside ? ((uy / U) | 0) * N + ((ux / U) | 0) : -1;
+  if (G.phase === 'place') {
+    if (G.pick) {
+      const b = G.pick.box;
+      if (b && uy >= b.y && uy <= b.y + b.bh) {
+        if (ux >= b.x && ux <= b.x + b.bw) { buzz(15); placeToken(G.pick.cell, 2); return; }
+        if (ux >= b.x + b.bw + b.gap && ux <= b.x + 2 * b.bw + b.gap) { buzz(15); placeToken(G.pick.cell, 1); return; }
+      }
+      G.pick = null;                  /* a tap anywhere else moves or closes the picker */
+    }
+    if (cell < 0 || S.occ[cell]) { if (cell >= 0) nope(); render(); return; }
+    buzz(15);
+    if (G.cfg.rule !== 'ii') { placeToken(cell, 0); return; }
+    const left = shapesLeft(G.cur);
+    if (left[0] && left[1]) { G.pick = { cell: cell, box: null }; sfx.select(); render(); }
+    else placeToken(cell, left[0] ? 2 : 1);
+    return;
+  }
+  if (G.phase !== 'play') return;
+  if (G.moved) {
+    const dx = ux - cx(G.moved.to), dy = uy - cy(G.moved.to), ax = Math.abs(dx), ay = Math.abs(dy), far = Math.max(ax, ay);
+    if (far < 20 || far > G.padHit) return;
+    const d = ax > ay ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0);
+    if (S.open[G.moved.to] >> d & 1) { buzz(15); commitWall(d); } else nope();
+    return;
+  }
+  /* pick the piece or glowing square under the finger, with a little forgiveness for near misses */
+  const snap = Math.max(72, 24 / upx);
+  let hit = null, bd = 1e9;
+  const consider = function (c, kind, k) {
+    const dist = Math.hypot(ux - cx(c), uy - cy(c)), exact = c === cell, score = exact ? dist - 1e4 : dist;
+    if ((exact || dist <= snap) && score < bd) { bd = score; hit = { kind: kind, k: k }; }
+  };
+  S.tokens.forEach(function (tk, ti) { if (tk.p === G.cur && canMove(ti)) consider(tk.pos, 'tok', ti); });
+  if (G.sel >= 0) { const from = S.tokens[G.sel].pos; G.dests.to.forEach(function (c, k) { if (c !== from) consider(c, 'dest', k); }); }
+  if (!hit) {
+    if (cell >= 0) {
+      const o = S.occ[cell];
+      if (o && S.tokens[o - 1].p === G.cur) toast(G.R.list[G.R.reg[cell]].contested ? 'That piece is boxed in' : 'That piece is sealed in');
+      nope();
+    }
+    return;
+  }
+  if (hit.kind === 'dest') chooseDest(hit.k);
+  else if (hit.k !== G.sel) selectTok(hit.k);
+  else if (G.cfg.rule === 'ii') { G.sel = -1; G.dests = null; sfx.undo(); toast('Pieces cannot stay put in these rules'); render(); }
+  else chooseDest(0);                             /* classic rules: tapping the selected piece keeps it in place */
+}
+
+/* ---------- sheets ---------- */
+function setPaused(v) {
+  if (PAUSED === v) return;
+  PAUSED = v;
+  if (v) { if (pend) clearTimeout(pend.id); pauseTimer(); }
+  else { if (pend) arm(); if (!document.hidden) resumeTimer(); }
+}
+function isOpen(id) { return $(id).classList.contains('show'); }
+function openSheet(id) { $(id).classList.add('show'); setPaused(true); }
+function closeSheet(id) { $(id).classList.remove('show'); if (!isOpen('menu') && !isOpen('help')) setPaused(false); }
+function showVictory() {
+  if (!G || G.demo || G.phase !== 'over') return;
+  const rk = ranking(), win = rk.filter(function (x) { return x.rank === 1; }), c = G.cfg, box = $('victory');
+  box.style.setProperty('--ac', win.length === 1 ? 'var(--c' + win[0].p + ')' : '243 241 234');
+  $('vTitle').textContent = win.length === 1 ? 'P' + (win[0].p + 1) + ' wins' : 'Draw';
+  let sub;
+  if (win.length > 1) sub = 'Level on squares and on largest territory.';
+  else if (rk[1].s === rk[0].s) sub = 'Level on squares. The largest single territory decides it.';
+  else sub = 'By ' + (rk[0].s - rk[1].s) + (rk[0].s - rk[1].s === 1 ? ' square.' : ' squares.');
+  $('vSub').textContent = sub;
+  const tied = rk.some(function (x, i) { return i && x.s === rk[i - 1].s; });
+  $('vList').innerHTML = rk.map(function (x) {
+    return '<li class="vrow pc' + x.p + (x.rank === 1 ? ' first' : '') + '"><span class="rk">' + x.rank + '</span>' +
+      '<span class="tab">' + (c.types[x.p] === 'human' ? ICON.human : ICON.bot) + '</span>' +
+      '<span class="nm">P' + (x.p + 1) + '<small>' + KIND[c.types[x.p]] + (tied ? ', largest ' + x.l : '') + '</small></span>' +
+      '<span class="pts">' + x.s + '</span></li>';
+  }).join('');
+  let empty = 0;
+  for (let i = 0; i < G.owner.length; i++) if (G.owner[i] === -2) empty++;
+  const notes = [];
+  if (empty) notes.push(empty === 1 ? '1 square was sealed off empty and scores for nobody.' : empty + ' squares were sealed off empty and score for nobody.');
+  if (G.stuck) notes.push('Pieces shut in together with no move left each kept their own square.');
+  $('vNote').hidden = !notes.length;
+  $('vNote').textContent = notes.join(' ');
+  box.classList.add('show');
+}
+function hideVictory() { $('victory').classList.remove('show'); }
+
+/* ---------- setup sheet ---------- */
+const segs = { rows: [] };
+function mkSeg(host, key, opts, onPick) {
+  const items = opts.map(function (o) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.id = key + '-' + o.v; b.textContent = o.label;
+    b.addEventListener('click', function () { sfx.select(); buzz(10); onPick(o.v); syncMenu(); });
+    host.appendChild(b);
+    return { b: b, v: o.v };
+  });
+  return function (cur) {
+    items.forEach(function (x) { const on = x.v === cur; x.b.classList.toggle('on', on); x.b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+  };
+}
+function buildMenu() {
+  segs.rule = mkSeg($('segRule'), 'rule', [{ v: 'classic', label: 'Classic' }, { v: 'ii', label: "Devil's Plan" }], function (v) { cfg.rule = v; });
+  segs.size = mkSeg($('segSize'), 'size', [{ v: 7, label: '7×7' }, { v: 9, label: '9×9' }, { v: 11, label: '11×11' }], function (v) { cfg.N = v; });
+  segs.np = mkSeg($('segNp'), 'players', [{ v: 2, label: '2' }, { v: 3, label: '3' }, { v: 4, label: '4' }], function (v) { cfg.np = v; });
+  segs.timer = mkSeg($('segTimer'), 'timer', [{ v: 0, label: 'Off' }, { v: 15, label: '15s' }, { v: 30, label: '30s' }], function (v) { cfg.timer = v; });
+  for (let p = 0; p < 4; p++) {
+    const row = document.createElement('div');
+    row.className = 'row prow pc' + p;
+    row.innerHTML = '<span class="lbl"><i class="chip"></i>P' + (p + 1) + '</span><div class="seg" role="group" aria-label="Player ' + (p + 1) + '"></div>';
+    $('prows').appendChild(row);
+    segs.rows.push({ row: row, sync: mkSeg(row.lastChild, 'p' + (p + 1), [{ v: 'human', label: 'Human' }, { v: 'easy', label: 'Easy' }, { v: 'medium', label: 'Medium' }, { v: 'hard', label: 'Hard' }], (function (i) { return function (v) { cfg.types[i] = v; }; })(p)) });
+  }
+}
+function syncMenu() {
+  const ii = cfg.rule === 'ii';
+  segs.rule(ii ? 'ii' : 'classic'); segs.size(cfg.N); segs.np(cfg.np); segs.timer(cfg.timer);
+  segs.rows.forEach(function (r, p) { r.row.hidden = p >= cfg.np; r.sync(cfg.types[p]); });
+  $('ruleNote').textContent = ii ? 'Squares go straight, 1 or 2. Rounds go 1, then may turn. One wall break each.' : 'Every piece moves up to 2 steps. It may turn or stay put.';
+  const count = ii ? (cfg.np === 2 ? '2 round and 2 square pieces each. ' : '1 round and 1 square piece each. ') : PER[cfg.N] + ' pieces each. ';
+  $('sizeNote').textContent = count + (cfg.N === 7 ? 'Best on phones.' : cfg.N === 9 ? 'A longer game.' : 'Small squares on a phone.');
+  $('btnBack').hidden = !G || G.demo;
+}
+function syncHelp() {             /* the rules sheet follows the rule set in play */
+  const ii = (G && !G.demo ? G.cfg.rule : cfg.rule) === 'ii';
+  $('hMove').textContent = ii
+    ? 'Tap one of your pieces, then a glowing square. A square piece goes 1 or 2 squares in a straight line. A round piece goes 1 square, then may turn left or right for 1 more. No piece can cross another piece, and it has to move: staying put is not allowed.'
+    : 'Tap one of your pieces, then a glowing square. A piece moves up to two steps: up, down, left or right, never diagonally. The second step may turn. It cannot cross a wall or another piece. Tap the piece again to keep it where it is.';
+  $('hStuck').textContent = ii ? ' If rivals are shut in together and none of them can move, each piece keeps the square it stands on.' : '';
+  $('hBreakLi').hidden = !ii;
+}
+function syncMute() {
+  const b = $('btnMute');
+  b.innerHTML = sfx.muted ? ICON.soff : ICON.son;
+  b.setAttribute('aria-pressed', sfx.muted ? 'true' : 'false');
+  b.setAttribute('aria-label', sfx.muted ? 'Turn sound on' : 'Turn sound off');
+}
+
+/* ---------- saving ---------- */
+function validCfg(c) {
+  return !!c && PER[c.N] > 0 && c.np >= 2 && c.np <= 4 && (c.timer === 0 || c.timer === 15 || c.timer === 30) &&
+    Array.isArray(c.types) && c.types.length >= c.np && c.types.every(function (t) { return !!KIND[t]; }) &&
+    (c.rule === undefined || c.rule === 'classic' || c.rule === 'ii');
+}
+function snap() {
+  if (!G || G.demo) return {};
+  const m = G.moved;
+  return { v: 1, cfg: G.cfg, phase: G.phase, cur: G.cur, turn: G.turn,
+    tokens: G.S.tokens.map(function (t, ti) { return [t.p, m && m.ti === ti ? m.from : t.pos, t.k]; }),
+    walls: G.walls.map(function (w) { return [w.i, w.d, w.p]; }), brk: Array.prototype.slice.call(G.S.brk) };
+}
+function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(snap())); } catch (e) {} }
+function saveCfg() { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) {} }
+function restore(d) {
+  try {
+    if (!d || d.v !== 1 || !validCfg(d.cfg) || !Array.isArray(d.tokens) || !Array.isArray(d.walls)) return false;
+    if (d.phase !== 'place' && d.phase !== 'play' && d.phase !== 'over') return false;
+    const c = { N: d.cfg.N, np: d.cfg.np, types: d.cfg.types.slice(0, d.cfg.np), timer: d.cfg.timer, rule: d.cfg.rule === 'ii' ? 'ii' : 'classic' };
+    const S = E.makeState(c.N, c.np, c.rule), g = blank(c, S);
+    if (d.tokens.length > g.order.length || (d.phase !== 'place' && d.tokens.length !== g.order.length)) return false;
+    const left = [];
+    for (let p = 0; p < c.np; p++) left.push([g.per / 2, g.per / 2]);
+    for (let k = 0; k < d.tokens.length; k++) {
+      const p = d.tokens[k][0], pos = d.tokens[k][1], kind = d.tokens[k][2] | 0;
+      if (p !== g.order[k] || !(pos >= 0 && pos < S.T) || pos !== (pos | 0) || S.occ[pos]) return false;
+      if (c.rule === 'ii' ? !((kind === 1 || kind === 2) && left[p][kind === 2 ? 0 : 1]-- > 0) : kind !== 0) return false;
+      E.addToken(S, p, pos, kind);
+    }
+    for (let k = 0; k < d.walls.length; k++) {
+      const i = d.walls[k][0], dd = d.walls[k][1], p = d.walls[k][2];
+      if (!(i >= 0 && i < S.T && dd >= 0 && dd < 4 && p >= 0 && p < c.np) || i !== (i | 0) || dd !== (dd | 0) || !(S.open[i] >> dd & 1)) return false;
+      E.setWall(S, i, dd); g.walls.push({ i: i, d: dd, p: p });
+    }
+    if (S.wb && Array.isArray(d.brk)) for (let p = 0; p < c.np; p++) S.brk[p] = d.brk[p] ? 1 : 0;
+    GEN++; cancelPend(); stopTimer(); hideVictory();
+    G = g; G.oi = S.tokens.length;
+    cfg = { N: c.N, np: c.np, types: c.types.concat(['medium', 'medium', 'medium']).slice(0, 4), timer: c.timer, rule: c.rule };
+    buildBoard(); buildBadges();
+    S.tokens.forEach(function (_, ti) { makeTok(ti, false, 0); });
+    G.walls.forEach(function (w) { makeWall(w, false); });
+    if (d.phase !== 'place') refresh(0, false);
+    if (d.phase === 'place') stepPlace();
+    else if (d.phase === 'play') { G.phase = 'play'; G.turn = Math.max(0, (d.turn | 0) - 1); advance(d.cur >= 0 && d.cur < c.np ? d.cur | 0 : 0); }
+    else { settle(false); G.phase = 'over'; G.cur = -1; G.turn = d.turn | 0; render(); }
+    return true;
+  } catch (e) { return false; }
+}
+/* a finished bot game, shown behind the setup sheet on first load */
+function demo() {
+  GEN++; cancelPend(); stopTimer();
+  const c = { N: 7, np: 2, types: ['medium', 'medium'], timer: 0 }, S = E.makeState(7, 2), g = blank(c, S);
+  E.layout(S, g.order, Math.random).forEach(function (pos, k) { E.addToken(S, g.order[k], pos); });
+  let p = 0;
+  for (let guard = 0; guard < 400; guard++) {
+    const R = E.regionsOf(S);
+    if (!R.any) break;
+    if (R.free[p]) { const a = E.pick(S, p, 'medium', Math.random); E.doAct(S, a); g.walls.push({ i: a.to, d: a.d, p: p }); }
+    p = 1 - p;
+  }
+  G = g; G.demo = true; G.phase = 'over'; G.cur = -1; G.oi = g.order.length;
+  buildBoard(); buildBadges();
+  S.tokens.forEach(function (_, ti) { makeTok(ti, false, 0); });
+  G.walls.forEach(function (w) { makeWall(w, false); });
+  refresh(0, false); render();
+}
+
+/* ---------- fitting the screen ---------- */
+/* The board is sized in px here, so every browser draws the same centred square.
+   Inside a host page (Google Sites and the like) the frame can be taller than the part of the screen
+   that shows it: on phones the host sizes it for a screen whose browser bars are folded away. An
+   IntersectionObserver says which part of the frame is really on screen, and the layout stays in it. */
+const ROOT = document.documentElement;
+let EMBED = false;
+try { EMBED = window.self !== window.top; } catch (e) { EMBED = true; }
+let side = 0, fitTop = 0, fitH = 0, fitTimer = 0;
+
+function sizeBoard() {
+  const st = $('stage'), w = st.clientWidth, h = st.clientHeight;
+  if (!(w > 0 && h > 0)) return false;
+  const s = Math.floor(Math.min(w, h));
+  if (s === side) return false;
+  side = s;
+  const b = $('board');
+  b.style.width = b.style.height = s + 'px';
+  return true;
+}
+function applyFit(top, h) {
+  const full = window.innerHeight, on = h > 0 && (top > 0 || h < full);
+  if (on) {
+    ROOT.style.setProperty('--vt', top + 'px');
+    ROOT.style.setProperty('--vb', Math.max(0, full - top - h) + 'px');
+    ROOT.style.setProperty('--avh', h + 'px');
+  } else {
+    ROOT.style.removeProperty('--vt'); ROOT.style.removeProperty('--vb'); ROOT.style.removeProperty('--avh');
+  }
+  ROOT.classList.toggle('h700', on && h <= 700);
+  ROOT.classList.toggle('h620', on && h <= 620);
+  if (sizeBoard() && G) render();
+}
+function watchFit() {
+  if (!EMBED || typeof IntersectionObserver !== 'function') return;
+  const steps = [];
+  for (let i = 0; i <= 200; i++) steps.push(i / 200);
+  let first = true;
+  new IntersectionObserver(function (list) {
+    const e = list[list.length - 1], r = e.intersectionRect, full = window.innerHeight;
+    let top = 0, h = 0;
+    /* Follow the host only while most of the frame shows at full width: that is a browser bar or a
+       short scroll, not a reader scrolling past an embedded box. */
+    if (e.isIntersecting && full > 0 && r.width >= window.innerWidth - 2 && r.height >= full * .7 && r.height < full - 1) {
+      top = Math.max(0, Math.ceil(r.top));
+      h = Math.floor(r.top + r.height) - top;
+    }
+    if (top === fitTop && h === fitH) return;
+    fitTop = top; fitH = h;
+    clearTimeout(fitTimer);
+    if (first) applyFit(top, h); else fitTimer = setTimeout(function () { applyFit(fitTop, fitH); }, 140);
+    first = false;
+  }, { threshold: steps }).observe($('probe'));
+}
+/* Google Sites runs pasted code three frames deep, in a blank page made by a googleusercontent.com frame. */
+function inSites() {
+  const from = [];
+  try { const a = location.ancestorOrigins; for (let i = 0; a && i < a.length; i++) from.push(String(a[i])); } catch (e) {}
+  try { from.push(String(document.referrer || ''), String(location.href)); } catch (e) {}   /* a page written into a blank frame reports its maker's address */
+  return from.some(function (u) {
+    return /^https:\/\/([a-z0-9.-]*\.)?sites\.google\.com(\/|$)/i.test(u) || /^https:\/\/[a-z0-9.-]*atari-embeds\.googleusercontent\.com(\/|$)/i.test(u);
+  });
+}
+
+/* ---------- boot ---------- */
+function start(data) {
+  if (EMBED) { ROOT.classList.add('embed'); if (inSites()) ROOT.classList.add('sites'); }
+  sizeBoard();
+  svg = $('svg'); gBase = $('gBase'); gCells = $('gCells'); gPosts = $('gPosts'); gMarks = $('gMarks'); gWalls = $('gWalls'); gToks = $('gToks'); gPad = $('gPad');
+  try { const c = JSON.parse(localStorage.getItem(CFG_KEY) || 'null'); if (validCfg(c) && c.types.length === 4) { cfg = c; if (cfg.rule !== 'ii') cfg.rule = 'classic'; } } catch (e) {}
+  buildMenu(); syncMute();
+
+  $('board').addEventListener('click', onBoardTap);
+  $('board').addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  $('btnUndo').addEventListener('click', function () { sfx.unlock(); undo(); });
+  $('btnRandom').addEventListener('click', function () { sfx.unlock(); randomize(); });
+  $('btnResults').addEventListener('click', function () { sfx.select(); showVictory(); });
+  $('btnNew').addEventListener('click', function () { sfx.select(); buzz(10); hideVictory(); syncMenu(); openSheet('menu'); });
+  $('btnHelp').addEventListener('click', function () { sfx.select(); buzz(10); syncHelp(); openSheet('help'); });
+  $('btnHelpX').addEventListener('click', function () { closeSheet('help'); });
+  $('btnHelpOk').addEventListener('click', function () { closeSheet('help'); });
+  $('btnBack').addEventListener('click', function () { closeSheet('menu'); });
+  $('btnStart').addEventListener('click', function () { saveCfg(); newGame(); closeSheet('menu'); sfx.place(); buzz(15); });
+  $('btnMute').addEventListener('click', function () { sfx.setMuted(!sfx.muted); syncMute(); sfx.select(); buzz(10); });
+  $('btnAgain').addEventListener('click', function () {
+    cfg = { N: G.cfg.N, np: G.cfg.np, types: G.cfg.types.concat(cfg.types.slice(G.cfg.np)), timer: G.cfg.timer, rule: G.cfg.rule };
+    buzz(15); newGame();
+  });
+  $('btnSetup').addEventListener('click', function () { hideVictory(); syncMenu(); openSheet('menu'); });
+  $('btnView').addEventListener('click', hideVictory);
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (isOpen('help')) closeSheet('help');
+    else if (isOpen('menu') && G && !G.demo) closeSheet('menu');
+    else hideVictory();
+  });
+  document.addEventListener('touchmove', function (e) {
+    if (EMBED) return;      /* inside a host page a swipe has to reach that page */
+    const s = e.target && e.target.closest ? e.target.closest('.scrollable') : null;
+    if (!s || s.scrollHeight <= s.clientHeight) e.preventDefault();
+  }, { passive: false });
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+  ['touchend', 'click', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { sfx.unlock(); }, true); });   /* audio may only start from a tap */
+  document.addEventListener('visibilitychange', function () { if (document.hidden) pauseTimer(); else if (!PAUSED) resumeTimer(); });
+  window.addEventListener('resize', function () { sizeBoard(); if (G) render(); });
+  if (typeof ResizeObserver === 'function') new ResizeObserver(function () { if (sizeBoard() && G) render(); }).observe($('stage'));
+  watchFit();
+
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
+  if (!restore(data) && !restore(saved)) { demo(); syncMenu(); openSheet('menu'); }
+  syncMenu(); syncHelp();
+}
+const hot = window.claude && window.claude.hot;
+try { if (hot && hot.snapshot) hot.snapshot(function () { return snap(); }); } catch (e) {}
+if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+})();
+</script>
+</body>
+</html>
