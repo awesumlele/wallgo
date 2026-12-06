@@ -322,6 +322,10 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .strip, .badges, .banner, .controls { grid-column: 2; }
   .controls { grid-row: 5; }
 }
+/* wide landscape screens (iPad, laptop): the board takes the full height, the right column keeps at least 400px */
+@media (orientation: landscape) and (min-width: 900px) and (min-aspect-ratio: 5/4) and (min-height: 541px) {
+  :root { --board: min(calc(100vw - 440px), calc(var(--avh) - 22px)); }
+}
 @media (max-width: 339px) { .n2 .kind { display: none; } }
 @media (max-height: 700px) { .sh-sub { display: none; } }
 @media (max-height: 620px) { .row .note { display: none; } .sheet, .sh-body { gap: 6px; } .prows { gap: 4px; } .seg button { height: 42px; } .sheet { padding-top: 12px; } }
