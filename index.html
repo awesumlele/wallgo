@@ -284,8 +284,8 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .fslot { fill: rgb(8 9 12 / .6); stroke: rgb(var(--pc) / .4); stroke-width: 3; }
 .fb.off ~ .fslot, .fslot.off { stroke: var(--rule); }
 .fpad { fill: rgb(var(--pc) / .2); stroke: rgb(var(--pc)); stroke-width: 5; stroke-dasharray: 11 8; }
-.ft { fill: rgb(var(--pc) / .56); }
-.fl { fill: rgb(var(--pc) / .9); }
+.ft { fill: rgb(var(--pc) / .6); stroke: var(--groove); stroke-width: 8; stroke-linejoin: round; }
+.fl { fill: rgb(var(--pc) / .9); stroke: var(--groove); stroke-width: 8; stroke-linejoin: round; }
 .fh { fill: rgb(var(--pc) / .85); stroke: var(--groove); stroke-width: 6; stroke-linejoin: round; }
 .fline { fill: none; stroke: rgb(var(--pc)); stroke-width: 9; stroke-dasharray: 13 11; stroke-linecap: round; }
 .farw { fill: rgb(var(--pc)); }
@@ -314,7 +314,8 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 @keyframes glow { 0%, 100% { opacity: .18; } 50% { opacity: .6; } }
 @keyframes cap { 0% { fill: var(--tile); stroke-opacity: 0; } 35% { fill: rgb(255 255 255 / .8); } }
 
-@media (orientation: landscape) and (max-height: 540px) {
+/* phones on their side, and wide screens such as an iPad held landscape or a laptop: board on the left, everything else on the right */
+@media (orientation: landscape) and (max-height: 540px), (orientation: landscape) and (min-width: 900px) and (min-aspect-ratio: 5/4) {
   :root { --board: min(55vw, calc(var(--avh) * .92)); --w: 100vw; }
   #app { grid-template-columns: var(--board) minmax(0, 1fr); column-gap: 14px; padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
   .stage { grid-column: 1; grid-row: 1 / -1; }
@@ -383,8 +384,8 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
         </defs>
         <g id="pBase"></g><g id="pCells"></g><g id="pMarks"></g><g id="pInk"></g><g id="pTok"></g>
       </svg>
-      <!-- flying chess: a 15 by 15 cross with four hangars -->
-      <svg id="fsvg" xmlns="http://www.w3.org/2000/svg" viewBox="-9 -9 1518 1518" role="img" aria-label="Flying Chess board" hidden>
+      <!-- flying chess: the classic 17 by 17 board, hangars in the corners -->
+      <svg id="fsvg" xmlns="http://www.w3.org/2000/svg" viewBox="-9 -9 1718 1718" role="img" aria-label="Flying Chess board" hidden>
         <defs>
           <radialGradient id="fgloss" cx="0.35" cy="0.3" r="0.75">
             <stop offset="0" stop-color="#fff" stop-opacity="0.5"/>
@@ -1059,7 +1060,7 @@ const PE = (function () {
    52 squares coloured in turn; a plane counts its place from its own seat: -1 in the hangar, 0 on the
    launch pad, 1 to 50 round the ring, 51 to 55 up its own lane, 56 home. No DOM access here either. */
 const FE = (function () {
-  const RING = 52, LAST = 50, HOME = 56, FLY_A = 18, FLY_B = 30, HOP = 4, CROSS = 55;
+  const RING = 52, LAST = 50, HOME = 56, FLY_A = 18, FLY_B = 30, HOP = 4, CROSS = 53;
   function seatsFor(np) { return np === 2 ? [0, 2] : np === 3 ? [0, 1, 2] : [0, 1, 2, 3]; }
   function idx(seat, rel) { return (13 * seat + rel) % RING; }          /* ring square of rel 1 to 50 */
   function colorOf(i) { return (i + 2) % 4; }                           /* the seat whose colour ring square i wears */
@@ -1096,7 +1097,7 @@ const FE = (function () {
     const hit = function (rel) { if (rel >= 1 && rel <= LAST) rivalsAt(S, p, idx(s, rel), hits); };
     const fly = function () {
       legs.push({ to: FLY_B, kind: 'fly' }); r = FLY_B;
-      const lane = (s + 2) % 4;              /* the flight crosses the top of this seat's lane */
+      const lane = (s + 2) % 4;              /* the flight crosses the middle square of this seat's lane */
       for (let q = 0; q < S.np; q++) {
         if (S.seat[q] !== lane) continue;
         for (let j = 0; j < S.planes; j++) if (S.pos[q][j] === CROSS) hits.push([q, j]);
@@ -2654,9 +2655,16 @@ function pResult() {               /* the results card, in the puzzle's words */
    are null. Board units: one square is U, the board is 15 squares across. */
 const FLY_KEY = 'cordon.fly', FCFG_KEY = 'cordon.flysetup';
 const SEATC = [1, 2, 0, 3];                        /* seat colours, clockwise from the top left: red, yellow, blue, green */
-const FSEG = [[1, 6], [2, 6], [3, 6], [4, 6], [5, 6], [6, 5], [6, 4], [6, 3], [6, 2], [6, 1], [6, 0], [7, 0], [8, 0]];   /* ring squares 0 to 12; the rest are this turned */
-const FSLOT = [[1.55, 1.55], [3.05, 1.55], [1.55, 3.05], [3.05, 3.05]], FPAD = [2.5, 4.75], FDIE = [4.45, 4.3];
-const FHOME = [[6.4, 6.9], [6.4, 7.5], [6.4, 8.1], [6.95, 7.5]];
+/* The classic board, 17 squares across. The first player's quarter of the ring, its places 1 to 13, as
+   corner points: the ring turns through triangles, an L round each hangar corner, then a row of 5 across
+   the end of the next arm. The other quarters are this one turned. Lanes run along row 8 to the centre. */
+const FN = 17;
+const FQ = [[[2, 4], [2, 6], [0, 6]], [[2, 4], [3, 4], [3, 6], [2, 6]], [[3, 4], [4, 4], [4, 6], [3, 6]],
+  [[4, 4], [6, 6], [4, 6]], [[4, 4], [6, 4], [6, 6]], [[4, 3], [6, 3], [6, 4], [4, 4]], [[4, 2], [6, 2], [6, 3], [4, 3]],
+  [[6, 0], [6, 2], [4, 2]], [[6, 0], [7, 0], [7, 2], [6, 2]], [[7, 0], [8, 0], [8, 2], [7, 2]], [[8, 0], [9, 0], [9, 2], [8, 2]],
+  [[9, 0], [10, 0], [10, 2], [9, 2]], [[10, 0], [11, 0], [11, 2], [10, 2]]];
+const FSLOT = [[1.3, 1.3], [2.7, 1.3], [1.3, 2.7], [2.7, 2.7]], FPAD = [0.66, 4.66], FDIE = [3, 7];
+const FHOME = [[7.42, 8], [7.42, 9], [7.95, 8.5], [7.42, 8.5]];
 const PLANE = 'M0 -25C3.5 -25 4.5 -20.5 4.5 -16.5V-6.5L23 4V9.5L4.5 3.5V14L10.5 19V23.5L0 20.5-10.5 23.5V19L-4.5 14V3.5L-23 9.5V4L-4.5 -6.5V-16.5C-4.5 -20.5-3.5 -25 0 -25Z';
 const PIPS = [[], [[0, 0]], [[-1, -1], [1, 1]], [[-1, -1], [0, 0], [1, 1]], [[-1, -1], [1, -1], [-1, 1], [1, 1]],
   [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]]];
@@ -2670,15 +2678,20 @@ function validFcfg(c) {
 function saveFcfg() { try { localStorage.setItem(FCFG_KEY, JSON.stringify(fcfg)); } catch (e) {} }
 function fcol(p) { return SEATC[F.S.seat[p]]; }
 function fBot(p) { return F.cfg.types[p] !== 'human'; }
-function frot(pt, k) { let x = pt[0], y = pt[1]; for (let i = 0; i < k; i++) { const t = x; x = 15 - y; y = t; } return [x, y]; }   /* a quarter turn clockwise, k times */
+function frot(pt, k) { let x = pt[0], y = pt[1]; for (let i = 0; i < k; i++) { const t = x; x = FN - y; y = t; } return [x, y]; }   /* a quarter turn clockwise, k times */
 function fu(pt) { return [pt[0] * U, pt[1] * U]; }
-function ringPt(i) { const c = FSEG[i % 13]; return frot([c[0] + 0.5, c[1] + 0.5], (i / 13) | 0); }
+function ringShape(i) { const j = (i + FE.RING - 1) % FE.RING; return FQ[j % 13].map(function (c) { return frot(c, (j / 13) | 0); }); }
+function ringPt(i) {                               /* the middle of a ring square */
+  const sh = ringShape(i); let x = 0, y = 0;
+  sh.forEach(function (c) { x += c[0]; y += c[1]; });
+  return [x / sh.length, y / sh.length];
+}
 /* where plane k of a seat stands, in squares, when its place is rel */
 function relPt(seat, rel, k) {
   if (rel < 0) return frot(FSLOT[k], seat);
   if (rel === 0) return frot(FPAD, seat);
   if (rel <= FE.LAST) return ringPt(FE.idx(seat, rel));
-  if (rel < FE.HOME) return frot([rel - FE.LAST + 0.5, 7.5], seat);
+  if (rel < FE.HOME) return frot([rel - FE.LAST + 1.5, 8.5], seat);
   return frot(FHOME[k], seat);
 }
 function heading(a, b) { return Math.atan2(b[0] - a[0], a[1] - b[1]) * 180 / Math.PI; }
@@ -2729,30 +2742,32 @@ function fLoad(d) {
 /* --- drawing --- */
 function fBuild() {
   [fBase, fMarks, fTok, fDie].forEach(function (g) { g.textContent = ''; });
-  const W = 15 * U, live = {};
+  const W = FN * U, live = {};
+  const poly = function (pts) { return 'M' + pts.map(function (c) { return (c[0] * U) + ',' + (c[1] * U); }).join('L') + 'Z'; };
   F.S.seat.forEach(function (s) { live[s] = 1; });
   sv('rect', { class: 'b-base', x: -7, y: -7, width: W + 14, height: W + 14, rx: 9 }, fBase);
   sv('rect', { class: 'b-rail', x: -3.5, y: -3.5, width: W + 7, height: W + 7, rx: 6 }, fBase);
   for (let s = 0; s < 4; s++) {                    /* hangars, with a slot for each plane and the launch pad */
-    const pc = ' pc' + SEATC[s], a = fu(frot([0.3, 0.3], s)), b = fu(frot([5.7, 5.7], s));
-    sv('rect', { class: 'fb' + pc + (live[s] ? '' : ' off'), x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), width: 540, height: 540, rx: 34 }, fBase);
+    const pc = ' pc' + SEATC[s], a = fu(frot([0.2, 0.2], s)), b = fu(frot([3.8, 3.8], s));
+    sv('rect', { class: 'fb' + pc + (live[s] ? '' : ' off'), x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), width: 360, height: 360, rx: 30 }, fBase);
     if (!live[s]) continue;
-    for (let k = 0; k < F.S.planes; k++) { const q = fu(frot(FSLOT[k], s)); sv('circle', { class: 'fslot' + pc, cx: q[0], cy: q[1], r: 50 }, fBase); }
+    for (let k = 0; k < F.S.planes; k++) { const q = fu(frot(FSLOT[k], s)); sv('circle', { class: 'fslot' + pc, cx: q[0], cy: q[1], r: 52 }, fBase); }
     const q = fu(frot(FPAD, s));
-    sv('circle', { class: 'fpad' + pc, cx: q[0], cy: q[1], r: 46 }, fBase);
+    sv('circle', { class: 'fpad' + pc, cx: q[0], cy: q[1], r: 42 }, fBase);
   }
   for (let i = 0; i < FE.RING; i++) {              /* the ring, coloured in turn */
-    const q = fu(ringPt(i));
-    sv('rect', { class: 'ft pc' + SEATC[FE.colorOf(i)], x: q[0] - 45, y: q[1] - 45, width: 90, height: 90, rx: 14 }, fBase);
+    sv('path', { class: 'ft pc' + SEATC[FE.colorOf(i)], d: poly(ringShape(i)) }, fBase);
   }
   for (let s = 0; s < 4; s++) {
     const pc = ' pc' + SEATC[s];
-    for (let r = 1; r <= 5; r++) { const q = fu(frot([r + 0.5, 7.5], s)); sv('rect', { class: 'fl' + pc, x: q[0] - 45, y: q[1] - 45, width: 90, height: 90, rx: 14 }, fBase); }
-    const t = [frot([6, 6], s), frot([6, 9], s), [7.5, 7.5]].map(fu);
-    sv('path', { class: 'fh' + pc, d: 'M' + t[0] + 'L' + t[1] + 'L' + t[2] + 'Z' }, fBase);
+    for (let r = 2; r <= 6; r++) sv('path', { class: 'fl' + pc, d: poly([[r, 8], [r + 1, 8], [r + 1, 9], [r, 9]].map(function (c) { return frot(c, s); })) }, fBase);
+    sv('path', { class: 'fh' + pc, d: poly([frot([7, 7], s), frot([7, 10], s), [8.5, 8.5]]) }, fBase);
+    /* an arrow on the square where this colour turns into its lane */
+    const e = fu(ringPt(FE.idx(s, FE.LAST)));
+    sv('path', { class: 'fic', d: 'M-26 -13H6V-30L32 0 6 30V13H-26Z', transform: 'translate(' + e + ') rotate(' + (90 * s) + ')' }, fBase);
     /* the shortcut: a dashed flight line with an arrow head, and a small plane on the square it starts from */
     const a = fu(ringPt(FE.idx(s, FE.FLY_A))), b = fu(ringPt(FE.idx(s, FE.FLY_B))), dx = Math.sign(b[0] - a[0]), dy = Math.sign(b[1] - a[1]);
-    sv('line', { class: 'fline' + pc, x1: a[0] + dx * 30, y1: a[1] + dy * 30, x2: b[0] - dx * 62, y2: b[1] - dy * 62 }, fBase);
+    sv('line', { class: 'fline' + pc, x1: a[0] + dx * 40, y1: a[1] + dy * 40, x2: b[0] - dx * 62, y2: b[1] - dy * 62 }, fBase);
     const tip = [b[0] - dx * 34, b[1] - dy * 34], px_ = -dy, py_ = dx;
     sv('path', { class: 'farw' + pc, d: 'M' + tip + 'L' + (tip[0] - dx * 30 + px_ * 20) + ',' + (tip[1] - dy * 30 + py_ * 20) + 'L' + (tip[0] - dx * 30 - px_ * 20) + ',' + (tip[1] - dy * 30 - py_ * 20) + 'Z' }, fBase);
     sv('path', { class: 'fic', d: PLANE, transform: 'translate(' + a + ') rotate(' + heading([a[0], a[1]], [b[0], b[1]]) + ') scale(1.2)' }, fBase);
@@ -2960,7 +2975,7 @@ function fTap(ev) {
   sfx.unlock();
   const b = fsvg.getBoundingClientRect(), size = Math.min(b.width, b.height);
   if (!size) return;
-  const vb = 15 * U + 2 * PAD, upx = size / vb;
+  const vb = FN * U + 2 * PAD, upx = size / vb;
   const ux = (ev.clientX - (b.left + (b.width - size) / 2)) / upx - PAD, uy = (ev.clientY - (b.top + (b.height - size) / 2)) / upx - PAD;
   const S = F.S, p = F.cur, seat = S.seat[p];
   if (F.phase === 'roll') {
