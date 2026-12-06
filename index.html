@@ -300,6 +300,29 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .fdie .dp { fill: #0c0e12; }
 .fdie .dq { fill: #0c0e12; font-weight: 700; text-anchor: middle; }
 .fdie.spin .din { animation: dspin .5s linear; }
+/* snakes and ladders */
+#lsvg { display: block; width: 100%; height: 100%; }
+#segGame button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.lsq { fill: rgb(var(--pc) / .16); }
+.lsq.goal { fill: rgb(var(--c2) / .55); }
+.lnum { fill: rgb(243 241 234 / .55); font-weight: 700; font-variant-numeric: tabular-nums; }
+.lnum.goal { fill: #fff; }
+.ladder .rail { stroke: #d6a868; stroke-width: 11; stroke-linecap: round; }
+.ladder .rung { stroke: #b98a4c; stroke-width: 8; stroke-linecap: round; }
+.ladder { filter: drop-shadow(0 4px 3px rgb(0 0 0 / .5)); }
+.snake .sb0 { fill: none; stroke: rgb(0 0 0 / .45); stroke-width: 40; stroke-linecap: round; stroke-linejoin: round; transform: translate(0, 5px); }
+.snake .sb { fill: none; stroke-width: 32; stroke-linecap: round; stroke-linejoin: round; }
+.snake .ss { fill: none; stroke: rgb(255 255 255 / .35); stroke-width: 9; stroke-dasharray: 3 16; stroke-linecap: round; }
+.snake .shd { stroke: rgb(0 0 0 / .3); stroke-width: 3; }
+.snake .sey { fill: #fff; }
+.snake .spu { fill: #111; }
+.snake .stg { fill: none; stroke: #ff3b4e; stroke-width: 4; stroke-linecap: round; }
+.tok .lgl { fill: url(#lgloss); }
+.ldie { opacity: 0; transition: opacity .2s; pointer-events: none; }
+.ldie.show { opacity: 1; }
+.ldie .db { fill: var(--ink); stroke: rgb(var(--ac)); stroke-width: 10; filter: drop-shadow(0 8px 12px rgb(0 0 0 / .6)); }
+.ldie .dp { fill: #0c0e12; }
+.ldie.spin .din { animation: dspin .55s linear; }
 @keyframes dspin { 0% { transform: rotate(0); } 100% { transform: rotate(360deg); } }
 @keyframes blink { 50% { opacity: .35; } }
 @keyframes dot { 0%, 60%, 100% { opacity: .25; } 30% { opacity: 1; } }
@@ -399,6 +422,17 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
         </defs>
         <g id="fBase"></g><g id="fMarks"></g><g id="fTok"></g><g id="fDie"></g>
       </svg>
+      <!-- snakes and ladders: 10 by 10 squares, 1 at the bottom left, 100 at the top left -->
+      <svg id="lsvg" xmlns="http://www.w3.org/2000/svg" viewBox="-9 -9 1018 1018" role="img" aria-label="Snakes and Ladders board" hidden>
+        <defs>
+          <radialGradient id="lgloss" cx="0.35" cy="0.3" r="0.75">
+            <stop offset="0" stop-color="#fff" stop-opacity="0.55"/>
+            <stop offset="0.5" stop-color="#fff" stop-opacity="0"/>
+            <stop offset="1" stop-color="#000" stop-opacity="0.26"/>
+          </radialGradient>
+        </defs>
+        <g id="lBase"></g><g id="lTok"></g><g id="lDie"></g>
+      </svg>
       <div id="toast" class="toast" aria-hidden="true"></div>
     </div>
   </main>
@@ -441,6 +475,11 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
     <div id="setMagic" class="sh-set" hidden>
     <div class="row"><span class="lbl">Mode</span><div id="segMmode" class="seg" role="group" aria-label="Magic Square mode"></div><p id="mmodeNote" class="note"></p></div>
     </div>
+    <div id="setSnakes" class="sh-set" hidden>
+    <div class="row"><span class="lbl">Players</span><div id="segSnp" class="seg" role="group" aria-label="Snakes and Ladders players"></div><p class="note">Each pawn is moved by a human or a bot.</p></div>
+    <div id="sprows" class="prows"></div>
+    <div class="row"><span class="lbl">Finish</span><div id="segSexact" class="seg two" role="group" aria-label="Reaching 100"></div><p id="sexactNote" class="note"></p></div>
+    </div>
     <div id="setFly" class="sh-set" hidden>
     <div class="row"><span class="lbl">Players</span><div id="segFnp" class="seg" role="group" aria-label="Flying Chess players"></div><p class="note">Each player is a human or a bot: easy, medium or hard.</p></div>
     <div id="fprows" class="prows"></div>
@@ -474,6 +513,13 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
       <li><span><b>Goal.</b> All 7 rows, all 7 columns and both long diagonals must add up to 175.</span></li>
       <li><span><b>Trial.</b> You have 60 minutes and no running totals. Check the grid when it is full. In practice every line shows its total at the edge.</span></li>
       <li><span><b>Method.</b> From the 1, write each next number one square up and one to the right, wrapping round at the edges. If that square is taken, go one square straight down instead.</span></li>
+    </ol>
+    <ol id="helpSnakes" class="rules" hidden>
+      <li><span><b>Roll.</b> Tap the board or Roll. Your pawn moves that many squares, starting from square 1 and winding up the board.</span></li>
+      <li><span><b>Ladders.</b> Stop at the foot of a ladder and climb straight up it.</span></li>
+      <li><span><b>Snakes.</b> Stop on a snake's head and slide down to its tail.</span></li>
+      <li><span><b>Sharing.</b> Pawns can stand on the same square. Nobody gets knocked off.</span></li>
+      <li><span><b>Win.</b> <span id="hExact"></span></span></li>
     </ol>
     <ol id="helpFly" class="rules" hidden>
       <li><span><b>Take off.</b> <span id="hTake"></span></span></li>
@@ -1197,6 +1243,32 @@ const FE = (function () {
   return { RING: RING, LAST: LAST, HOME: HOME, FLY_A: FLY_A, FLY_B: FLY_B, CROSS: CROSS, seatsFor: seatsFor, idx: idx, colorOf: colorOf, own: own,
     makeState: makeState, plan: plan, options: options, apply: apply, homeCount: homeCount, progress: progress, next: next,
     clone: clone, threat: threat, pick: pick };
+})();
+
+/* Rules for Snakes and Ladders: the classic 10 by 10 board. A pawn's place is 0 before it starts, then 1 to
+   100. No DOM access here either. */
+const LE = (function () {
+  const LADDERS = { 1: 38, 4: 14, 9: 31, 21: 42, 28: 84, 36: 44, 51: 67, 71: 91, 80: 100 };
+  const SNAKES = { 16: 6, 47: 26, 49: 11, 56: 53, 62: 19, 64: 60, 87: 24, 93: 73, 95: 75, 98: 78 };
+  /* What rolling d does from pos. exact: 100 takes the exact number and extra steps bounce back;
+     otherwise any roll that reaches 100 wins. */
+  function move(pos, d, exact) {
+    const steps = [];
+    let r = pos, dir = 1;
+    for (let j = 0; j < d; j++) {
+      if (r + dir > 100) { if (!exact) break; dir = -1; }
+      r += dir; steps.push(r);
+    }
+    let to = r, kind = '';
+    if (LADDERS[r]) { to = LADDERS[r]; kind = 'ladder'; } else if (SNAKES[r]) { to = SNAKES[r]; kind = 'snake'; }
+    return { from: pos, d: d, steps: steps, land: r, to: to, kind: kind, bounce: dir < 0 };
+  }
+  /* column and row of square n, counted from the top left; the rows snake back and forth from the bottom */
+  function cell(n) {
+    const r = ((n - 1) / 10) | 0, c = (n - 1) % 10;
+    return [r % 2 ? 9 - c : c, 9 - r];
+  }
+  return { LADDERS: LADDERS, SNAKES: SNAKES, move: move, cell: cell };
 })();
 /*</ENGINE>*/
 
@@ -1954,7 +2026,17 @@ function mkSeg(host, key, opts, onPick) {
 }
 function buildMenu() {
   const modes = [{ v: 'trial', label: 'Trial' }, { v: 'practice', label: 'Practice' }, { v: 'watch', label: 'Watch' }];
-  segs.game = mkSeg($('segGame'), 'game', [{ v: 'walls', label: 'Walls' }, { v: 'knight', label: "Knight's Tour" }, { v: 'magic', label: 'Magic Square' }, { v: 'fly', label: 'Flying Chess' }], function (v) { pcfg.game = v; });
+  segs.game = mkSeg($('segGame'), 'game', [{ v: 'walls', label: 'Walls' }, { v: 'knight', label: "Knight's Tour" }, { v: 'magic', label: 'Magic Square' }, { v: 'fly', label: 'Flying Chess' }, { v: 'snakes', label: 'Snakes and Ladders' }], function (v) { pcfg.game = v; });
+  segs.snp = mkSeg($('segSnp'), 'splayers', [{ v: 2, label: '2' }, { v: 3, label: '3' }, { v: 4, label: '4' }], function (v) { scfg.np = v; });
+  segs.sexact = mkSeg($('segSexact'), 'sexact', [{ v: true, label: 'Exact 100' }, { v: false, label: 'Any roll' }], function (v) { scfg.exact = v; });
+  segs.srows = [];
+  for (let p = 0; p < 4; p++) {
+    const row = document.createElement('div');
+    row.className = 'row prow pc' + p;
+    row.innerHTML = '<span class="lbl"><i class="chip"></i>P' + (p + 1) + '</span><div class="seg" role="group" aria-label="Snakes and Ladders player ' + (p + 1) + '"></div>';
+    $('sprows').appendChild(row);
+    segs.srows.push({ row: row, sync: mkSeg(row.lastChild, 'sp' + (p + 1), [{ v: 'human', label: 'Human' }, { v: 'bot', label: 'Bot' }], (function (i) { return function (v) { scfg.types[i] = v; }; })(p)) });
+  }
   segs.fnp = mkSeg($('segFnp'), 'fplayers', [{ v: 2, label: '2' }, { v: 3, label: '3' }, { v: 4, label: '4' }], function (v) { fcfg.np = v; });
   segs.fplanes = mkSeg($('segFplanes'), 'fplanes', [{ v: 2, label: '2' }, { v: 4, label: '4' }], function (v) { fcfg.planes = v; });
   segs.ftake = mkSeg($('segFtake'), 'ftake', [{ v: 6, label: 'Roll 6' }, { v: 5, label: 'Roll 5 or 6' }], function (v) { fcfg.take = v; });
@@ -1991,20 +2073,24 @@ function syncMenu() {
   /* the sheet shows the rows of the game picked at the top */
   const g = pcfg.game;
   segs.game(g); segs.kmode(pcfg.kmode); segs.ksize(pcfg.ksize); segs.mmode(pcfg.mmode);
-  $('setWalls').hidden = g !== 'walls'; $('setKnight').hidden = g !== 'knight'; $('setMagic').hidden = g !== 'magic'; $('setFly').hidden = g !== 'fly';
+  $('setWalls').hidden = g !== 'walls'; $('setKnight').hidden = g !== 'knight'; $('setMagic').hidden = g !== 'magic'; $('setFly').hidden = g !== 'fly'; $('setSnakes').hidden = g !== 'snakes';
+  segs.snp(scfg.np); segs.sexact(scfg.exact);
+  segs.srows.forEach(function (r, p) { r.row.hidden = p >= scfg.np; r.sync(scfg.types[p]); });
+  $('sexactNote').textContent = scfg.exact ? 'Land on 100 exactly; extra steps bounce back.' : 'Any roll that reaches 100 wins. Quicker for small children.';
   segs.fnp(fcfg.np); segs.fplanes(fcfg.planes); segs.ftake(fcfg.take);
   const fseats = FE.seatsFor(fcfg.np);
   segs.frows.forEach(function (r, p) { r.row.hidden = p >= fcfg.np; if (p < fcfg.np) r.row.className = 'row prow pc' + SEATC[fseats[p]]; r.sync(fcfg.types[p]); });
   $('fplanesNote').textContent = fcfg.planes === 2 ? 'A short game, good for small children.' : 'The full game.';
   $('rowKsize').hidden = pcfg.kmode === 'trial';
-  $('menuSub').textContent = g === 'fly' ? 'Roll the dice, take off and race every plane home.' : g === 'knight' ? 'Land the knight on every square, once each.' : g === 'magic' ? 'Fill the 7×7 grid so every line adds up to 175.' : 'Build walls, seal off territory, own the most squares.';
+  $('menuSub').textContent = g === 'snakes' ? 'Climb the ladders, dodge the snakes, first to 100 wins.' : g === 'fly' ? 'Roll the dice, take off and race every plane home.' : g === 'knight' ? 'Land the knight on every square, once each.' : g === 'magic' ? 'Fill the 7×7 grid so every line adds up to 175.' : 'Build walls, seal off territory, own the most squares.';
   $('kmodeNote').textContent = pcfg.kmode === 'trial' ? '6×6, 7×7, then 8×8 inside 60 minutes. A dead end wipes the board.' : pcfg.kmode === 'practice' ? 'One board, no clock. Undo as often as you like.' : 'See a full tour drawn square by square.';
   $('ksizeNote').textContent = pcfg.ksize * pcfg.ksize + ' squares.' + (pcfg.ksize === 8 ? ' A full chessboard.' : '');
   $('mmodeNote').textContent = pcfg.mmode === 'trial' ? '60 minutes, no running totals. Check the grid when it is full.' : pcfg.mmode === 'practice' ? 'No clock. Every line shows its total at the edge.' : 'See the up-and-right method fill the grid.';
-  $('btnBack').hidden = APP === 'walls' ? !G || G.demo : APP === 'fly' ? !F : !P;
+  $('btnBack').hidden = APP === 'walls' ? !G || G.demo : APP === 'fly' ? !F : APP === 'snakes' ? !L : !P;
 }
 function syncHelp() {             /* the rules sheet follows the game on screen, and for the wall game the rule set in play */
-  $('helpWalls').hidden = APP !== 'walls'; $('helpKnight').hidden = APP !== 'knight'; $('helpMagic').hidden = APP !== 'magic'; $('helpFly').hidden = APP !== 'fly';
+  $('helpWalls').hidden = APP !== 'walls'; $('helpKnight').hidden = APP !== 'knight'; $('helpMagic').hidden = APP !== 'magic'; $('helpFly').hidden = APP !== 'fly'; $('helpSnakes').hidden = APP !== 'snakes';
+  $('hExact').textContent = (L ? L.cfg.exact : scfg.exact) ? 'The first pawn to land exactly on 100 wins. A roll that goes past it bounces back.' : 'The first pawn to reach 100 wins.';
   const take = (F ? F.cfg.take : fcfg.take) === 5 ? 'a 5 or a 6' : 'a 6';
   $('hTake').textContent = 'Every plane starts in its hangar. Roll ' + take + ' to move one onto the launch pad; the next roll flies it out onto the ring.';
   const ii = (G && !G.demo ? G.cfg.rule : cfg.rule) === 'ii';
@@ -2104,7 +2190,7 @@ const pc = { id: 0, end: 0, on: false, sec: -1 };  /* the trial clock */
 
 function mmss(ms) { const s = Math.max(0, Math.ceil(ms / 1000)); return ((s / 60) | 0) + ':' + (s % 60 < 10 ? '0' : '') + s % 60; }
 function validApp(a) {
-  return !!a && (a.game === 'walls' || a.game === 'knight' || a.game === 'magic' || a.game === 'fly') &&
+  return !!a && (a.game === 'walls' || a.game === 'knight' || a.game === 'magic' || a.game === 'fly' || a.game === 'snakes') &&
     MODES.indexOf(a.kmode) >= 0 && MODES.indexOf(a.mmode) >= 0 && SIZES.indexOf(a.ksize) >= 0;
 }
 function saveApp() { try { localStorage.setItem(APP_KEY, JSON.stringify(pcfg)); } catch (e) {} }
@@ -2587,7 +2673,7 @@ function pStart(game, saved) {
   clearInterval(pc.id); pc.on = false; pc.sec = -1;
   G = null;                          /* the wall game is put away; Start game deals a new one */
   APP = game;
-  F = null; showBoard('p');
+  F = null; L = null; showBoard('p');
   P = (saved && (game === 'knight' ? ktLoad(saved) : msLoad(saved))) || (game === 'knight' ? ktFresh(pcfg.kmode, pcfg.ksize) : msFresh(pcfg.mmode));
   pcfg.game = game;
   if (game === 'magic') pcfg.mmode = P.mode;
@@ -2603,7 +2689,7 @@ function pLeave() {                /* back to the wall game's board */
   if (APP === 'walls') return;
   GEN++; cancelPend(); closeNums(); hideVictory();
   pcHold(); clearInterval(pc.id); pc.on = false;
-  P = null; F = null; fspin = 0; APP = 'walls';
+  P = null; F = null; L = null; fspin = 0; lspin = 0; APP = 'walls';
   showBoard('w');
   $('btnAct').hidden = true; $('btnAct').parentNode.classList.remove('three'); $('clock').classList.remove('low');
 }
@@ -3031,12 +3117,13 @@ function showBoard(which) {
   $('svg').toggleAttribute('hidden', which !== 'w');
   psvg.toggleAttribute('hidden', which !== 'p');
   fsvg.toggleAttribute('hidden', which !== 'f');
+  lsvg.toggleAttribute('hidden', which !== 's');
 }
 /* put flying chess on screen: a saved game if it loads, else a new one as set up in the menu */
 function fStart(saved) {
   GEN++; cancelPend(); stopTimer(); hideVictory(); closeNums();
   clearInterval(pc.id); pc.on = false; pc.sec = -1; fspin = 0;
-  G = null; P = null; APP = 'fly'; pcfg.game = 'fly';
+  G = null; P = null; L = null; lspin = 0; APP = 'fly'; pcfg.game = 'fly';
   showBoard('f'); $('clock').classList.remove('low');
   F = (saved && fLoad(saved)) || fFresh({ np: fcfg.np, types: fcfg.types.slice(0, fcfg.np), planes: fcfg.planes, take: fcfg.take });
   fBuild(); fBadges();
@@ -3046,6 +3133,291 @@ function fStart(saved) {
     if (fBot(F.cur)) later(function () { fGo(FE.pick(F.S, F.cur, F.roll, F.cfg.types[F.cur], Math.random)); }, AI_MS);
   } else fTurn();
   fsave();
+}
+
+/* ---------- snakes and ladders ---------- */
+/* 2 to 4 pawns race from 1 to 100 on the classic board. Its board is #lsvg and its state L; it borrows the
+   shell like Flying Chess does. There are no choices to make, so a bot only rolls. Board units: one square is U. */
+const SNL_KEY = 'cordon.snakes', SCFG_KEY = 'cordon.snakesetup';
+const SNAKEC = ['#b65ad8', '#e2557d', '#78b83a', '#e48a2c', '#4f8fe0'];
+let scfg = { np: 2, types: ['human', 'bot', 'bot', 'bot'], exact: true };
+let L = null, lsvg, lBase, lTok, lDie, ltoks = [], ldieEl = null, lpips = null, lspin = 0, lsnakes = {};
+
+function validScfg(c) {
+  return !!c && c.np >= 2 && c.np <= 4 && typeof c.exact === 'boolean' && Array.isArray(c.types) && c.types.length >= c.np &&
+    c.types.every(function (t) { return t === 'human' || t === 'bot'; });
+}
+function saveScfg() { try { localStorage.setItem(SCFG_KEY, JSON.stringify(scfg)); } catch (e) {} }
+function lBot(p) { return L.cfg.types[p] !== 'human'; }
+function lpt(n) { const c = LE.cell(Math.max(1, n)); return [c[0] * U + U / 2, c[1] * U + U / 2]; }
+
+function lFresh(c) { return { cfg: c, pos: zeros(c.np), cur: 0, phase: 'roll', roll: 0, busy: false, anim: -1, ups: zeros(c.np), downs: zeros(c.np), rolls: 0, win: -1, note: '' }; }
+function lsnap() {
+  if (!L) return null;
+  return { v: 1, cfg: L.cfg, pos: L.pos, cur: L.cur, win: L.win, ups: L.ups, downs: L.downs, rolls: L.rolls };
+}
+function lsave() { const s = lsnap(); if (s) try { localStorage.setItem(SNL_KEY, JSON.stringify(s)); } catch (e) {} }
+function lLoad(d) {
+  try {
+    if (!d || d.v !== 1 || !validScfg(d.cfg) || !Array.isArray(d.pos) || d.pos.length !== d.cfg.np) return null;
+    const c = { np: d.cfg.np, types: d.cfg.types.slice(0, d.cfg.np), exact: d.cfg.exact }, l = lFresh(c);
+    for (let p = 0; p < c.np; p++) {
+      const r = d.pos[p];
+      if (!(r >= 0 && r <= 100) || r !== (r | 0) || LE.LADDERS[r] || LE.SNAKES[r]) return null;
+      l.pos[p] = r;
+      l.ups[p] = Array.isArray(d.ups) && d.ups[p] > 0 ? d.ups[p] | 0 : 0;
+      l.downs[p] = Array.isArray(d.downs) && d.downs[p] > 0 ? d.downs[p] | 0 : 0;
+    }
+    l.cur = d.cur >= 0 && d.cur < c.np ? d.cur | 0 : 0;
+    l.rolls = d.rolls > 0 ? d.rolls | 0 : 0;
+    const w = l.pos.indexOf(100);
+    if (w >= 0) { l.win = w; l.phase = 'over'; }
+    return l;
+  } catch (e) { return null; }
+}
+
+/* --- drawing --- */
+function snakePath(a, b, seed) {                    /* a wavy line from the head a to the tail b */
+  const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy), nx = -dy / len, ny = dx / len;
+  const waves = Math.max(1.5, Math.round(len / 220)) + 0.5, amp = Math.min(42, 16 + len / 18) * (seed % 2 ? 1 : -1), pts = [];
+  for (let i = 0; i <= 40; i++) {
+    const t = i / 40, env = Math.sin(Math.PI * Math.min(1, t * 1.15)), w = Math.sin(t * waves * 2 * Math.PI) * amp * env;
+    pts.push((a[0] + dx * t + nx * w).toFixed(1) + ',' + (a[1] + dy * t + ny * w).toFixed(1));
+  }
+  return 'M' + pts.join('L');
+}
+function lBuild() {
+  [lBase, lTok, lDie].forEach(function (g) { g.textContent = ''; });
+  const W = 10 * U;
+  sv('rect', { class: 'b-base', x: -7, y: -7, width: W + 14, height: W + 14, rx: 9 }, lBase);
+  sv('rect', { class: 'b-rail', x: -3.5, y: -3.5, width: W + 7, height: W + 7, rx: 6 }, lBase);
+  for (let n = 1; n <= 100; n++) {
+    const c = LE.cell(n), x = c[0] * U, y = c[1] * U;
+    sv('rect', { class: 'lsq pc' + ((c[0] + c[1]) % 4) + (n === 100 ? ' goal' : ''), x: x + 3, y: y + 3, width: U - 6, height: U - 6, rx: 8 }, lBase);
+    const t = sv('text', { class: 'lnum' + (n === 100 ? ' goal' : ''), x: x + 11, y: y + 27, 'font-size': n === 100 ? 30 : 24 }, lBase);
+    t.textContent = n;
+  }
+  const lad = sv('g', null, lBase), sn = sv('g', null, lBase);
+  Object.keys(LE.LADDERS).forEach(function (k) {   /* two rails and rungs */
+    const a = lpt(+k), b = lpt(LE.LADDERS[k]), dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy), nx = -dy / len * 21, ny = dx / len * 21;
+    const g = sv('g', { class: 'ladder' }, lad);
+    for (let s = 34; s < len - 20; s += 42) {
+      const t = s / len, x = a[0] + dx * t, y = a[1] + dy * t;
+      sv('line', { class: 'rung', x1: x - nx, y1: y - ny, x2: x + nx, y2: y + ny }, g);
+    }
+    [-1, 1].forEach(function (sg) { sv('line', { class: 'rail', x1: a[0] + nx * sg, y1: a[1] + ny * sg, x2: b[0] + nx * sg, y2: b[1] + ny * sg }, g); });
+  });
+  lsnakes = {};
+  Object.keys(LE.SNAKES).forEach(function (k, i) { /* a wavy body, stripes, then the head with eyes and a tongue */
+    const a = lpt(+k), b = lpt(LE.SNAKES[k]), d = snakePath(a, b, i), col = SNAKEC[i % SNAKEC.length];
+    const g = sv('g', { class: 'snake' }, sn);
+    sv('path', { class: 'sb0', d: d }, g);
+    sv('path', { class: 'sb', d: d, style: 'stroke:' + col }, g);
+    sv('path', { class: 'ss', d: d }, g);
+    const ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI + 180;
+    const h = sv('g', { transform: 'translate(' + a[0] + ',' + a[1] + ') rotate(' + ang.toFixed(1) + ')' }, g);
+    sv('path', { class: 'stg', d: 'M-26 0H-44M-44 0L-52 -7M-44 0L-52 7' }, h);
+    sv('ellipse', { class: 'shd', rx: 28, ry: 22, style: 'fill:' + col }, h);
+    sv('circle', { class: 'sey', cx: -9, cy: -10, r: 6.5 }, h); sv('circle', { class: 'sey', cx: -9, cy: 10, r: 6.5 }, h);
+    sv('circle', { class: 'spu', cx: -11, cy: -10, r: 3 }, h); sv('circle', { class: 'spu', cx: -11, cy: 10, r: 3 }, h);
+    lsnakes[k] = g.firstChild;                       /* the slide follows this line */
+  });
+  ltoks = [];
+  for (let p = 0; p < L.cfg.np; p++) {
+    const g = sv('g', { class: 'tok pc' + p }, lTok), inn = sv('g', { class: 'tin' }, g);
+    sv('circle', { class: 'halo', r: 42 }, inn);
+    sv('circle', { class: 'body', r: 30 }, inn);
+    sv('circle', { class: 'lgl', r: 30 }, inn);
+    GLYPH[p](inn);
+    ltoks.push({ g: g, at: '' });
+  }
+  ldieEl = sv('g', { class: 'ldie', transform: 'translate(500,500)' }, lDie);
+  const din = sv('g', { class: 'din' }, ldieEl);
+  sv('rect', { class: 'db', x: -95, y: -95, width: 190, height: 190, rx: 36 }, din);
+  lpips = sv('g', null, din);
+  ldieEl.face = -1;
+}
+function lFace(n) {
+  if (ldieEl.face === n) return;
+  ldieEl.face = n; lpips.textContent = '';
+  (PIPS[n] || []).forEach(function (o) { sv('circle', { class: 'dp', cx: o[0] * 50, cy: o[1] * 50, r: 19 }, lpips); });
+}
+function lPlace(p) {                                /* pawns sharing a square fan out */
+  const t = ltoks[p], n = L.pos[p];
+  let pt = lpt(n), sc = 1, k = 0, m = 0;
+  for (let q = 0; q < L.cfg.np; q++) if (L.pos[q] === n && q !== L.anim) { if (q < p) k++; m++; }
+  if (n === 0) { pt = [[28, 972], [72, 972], [28, 928], [72, 928]][p]; sc = 0.6; }   /* waiting to start, small in the corner of square 1 */
+  else if (m > 1) { const o = [[-1, -1], [1, 1], [1, -1], [-1, 1]][k]; pt = [pt[0] + o[0] * 17, pt[1] + o[1] * 17]; sc = 0.8; }
+  t.pt = pt;
+  const at = 'translate(' + pt[0].toFixed(1) + ',' + pt[1].toFixed(1) + ')' + (sc !== 1 ? ' scale(' + sc + ')' : '');
+  if (t.at !== at) { t.at = at; t.g.setAttribute('transform', at); }
+}
+function lRender() {
+  if (!L) return;
+  const p = L.cur, over = L.phase === 'over';
+  for (let q = 0; q < L.cfg.np; q++) {
+    setCls(ltoks[q].g, 'tok pc' + q + (!over && q === p && L.phase === 'roll' && !L.busy && !lBot(q) ? ' can' : ''));
+    if (q !== L.anim) lPlace(q);
+  }
+  if (L.anim >= 0) lTok.appendChild(ltoks[L.anim].g);  /* the moving pawn goes on top */
+  lHud();
+}
+function lBadges() {
+  const host = $('badges'), c = L.cfg;
+  host.className = 'badges n' + c.np; host.textContent = ''; badgeEls = [];
+  for (let p = 0; p < c.np; p++) {
+    const b = document.createElement('div');
+    b.className = 'badge pc' + p;
+    b.innerHTML = '<span class="tab">' + (c.types[p] === 'human' ? ICON.human : ICON.bot) + '</span>' +
+      '<span class="who"><span class="nm">P' + (p + 1) + '</span><span class="kind">' + (c.types[p] === 'human' ? 'Human' : 'Bot') + ', square</span></span><span class="sc">0</span>';
+    host.appendChild(b);
+    badgeEls.push({ root: b, sc: b.querySelector('.sc') });
+  }
+}
+function lHud() {
+  const p = L.cur, over = L.phase === 'over', bot = lBot(p);
+  root.style.setProperty('--ac', 'var(--c' + (over ? L.win : p) + ')');
+  badgeEls.forEach(function (b, q) {
+    const s = String(L.pos[q]);
+    if (b.sc.textContent !== s) b.sc.textContent = s;
+    b.root.classList.toggle('on', !over && q === p);
+    b.root.classList.toggle('think', !over && q === p && bot);
+  });
+  let t, dots = false;
+  if (over) t = 'P' + (L.win + 1) + ' reached 100';
+  else if (L.note) t = L.note;
+  else if (lspin) t = 'Rolling';
+  else if (bot) { t = 'Rolling'; dots = true; }
+  else if (L.busy) t = 'Rolled ' + L.roll;
+  else t = 'Tap the board to roll';
+  const tag = over ? 'End' : 'P' + (p + 1), key = 'snl|' + tag + '|' + t + '|' + dots, pr = $('prompt');
+  if (pr.getAttribute('data-k') !== key) {
+    pr.setAttribute('data-k', key); $('tag').textContent = tag; pr.textContent = t;
+    if (dots) { const s = document.createElement('span'); s.className = 'dots'; s.innerHTML = '<i></i><i></i><i></i>'; pr.appendChild(s); }
+  }
+  $('info').textContent = L.cfg.exact ? 'Exact roll to 100' : 'Any roll to 100';
+  const bu = $('btnUndo'), ba = $('btnAct');
+  bu.hidden = true; bu.parentNode.classList.remove('three');
+  ba.hidden = over;
+  if (ba.textContent !== 'Roll') ba.textContent = 'Roll';
+  ba.classList.add('primary');
+  ba.disabled = over || bot || L.busy || L.phase !== 'roll';
+  $('btnRandom').hidden = true;
+  $('btnResults').hidden = !over;
+  $('clock').hidden = true; $('tbar').hidden = true;
+}
+
+/* --- turns --- */
+function lTurn() {
+  L.phase = 'roll'; L.busy = false; L.note = '';
+  lRender();
+  if (lBot(L.cur)) later(lRoll, AI_MS + 150);
+}
+function lRoll() {
+  if (!L || L.phase !== 'roll' || L.busy) return;
+  L.busy = true; L.rolls++; L.note = '';
+  const d = 1 + ((Math.random() * 6) | 0), gen = GEN;
+  sfx.roll(); buzz(12);
+  lspin = 1;
+  setCls(ldieEl, 'ldie show spin');
+  lRender();
+  const flick = setInterval(function () { if (gen !== GEN || !lspin) { clearInterval(flick); return; } lFace(1 + ((Math.random() * 6) | 0)); }, 70);
+  later(function () {
+    clearInterval(flick); lspin = 0; L.roll = d; lFace(d);
+    setCls(ldieEl, 'ldie show');
+    lRender();
+    later(function () { setCls(ldieEl, 'ldie'); lGo(LE.move(L.pos[L.cur], d, L.cfg.exact)); }, REDUCED ? 60 : 520);
+  }, REDUCED ? 80 : 560);
+}
+function lGo(m) {
+  const p = L.cur, t = ltoks[p], gen = GEN;
+  L.phase = 'move'; L.anim = p;
+  lRender();
+  let at = t.pt || lpt(Math.max(1, m.from));
+  t.g.setAttribute('transform', 'translate(' + at[0] + ',' + at[1] + ')'); t.at = '';
+  let i = 0;
+  (function step() {
+    if (gen !== GEN) return;
+    if (i < m.steps.length) {
+      const to = lpt(m.steps[i++]);
+      sfx.tick();
+      slideF(t.g, at, to, 150, step); at = to;
+      return;
+    }
+    if (m.bounce && !L.note) { L.note = 'Bounced back to ' + m.land; lRender(); }
+    if (m.kind === 'ladder') {
+      L.note = 'Ladder! Up to ' + m.to; lRender(); sfx.fly(); buzz(15);
+      const to = lpt(m.to);
+      later(function () { slideF(t.g, at, to, 650, function () { lDone(m); }); }, 220);
+    } else if (m.kind === 'snake') {
+      L.note = 'Snake! Down to ' + m.to; lRender(); sfx.smash(); buzz([30, 40, 30]);
+      const path = lsnakes[m.land];
+      later(function () { slideAlong(t.g, path, 900, function () { lDone(m); }); }, 260);
+    } else lDone(m);
+  })();
+}
+function slideAlong(el, path, ms, done) {           /* follow the snake's body from head to tail */
+  const gen = GEN, t0 = performance.now();
+  let total = 0, over = false;
+  try { total = path.getTotalLength(); } catch (e) {}
+  function fin() { if (over || gen !== GEN) return; over = true; done(); }
+  if (REDUCED || PAUSED || !total) { const p = total ? path.getPointAtLength(total) : null; if (p) el.setAttribute('transform', 'translate(' + p.x + ',' + p.y + ')'); fin(); return; }
+  setTimeout(function () { if (!over) { const p = path.getPointAtLength(total); el.setAttribute('transform', 'translate(' + p.x + ',' + p.y + ')'); fin(); } }, ms + 400);
+  (function frame() {
+    if (over || gen !== GEN) return;
+    const t = Math.min(1, (performance.now() - t0) / ms), e = t * t * (3 - 2 * t), p = path.getPointAtLength(total * e);
+    el.setAttribute('transform', 'translate(' + p.x.toFixed(1) + ',' + p.y.toFixed(1) + ')');
+    if (t < 1) requestAnimationFrame(frame); else fin();
+  })();
+}
+function lDone(m) {
+  const p = L.cur;
+  L.pos[p] = m.to; L.anim = -1;
+  if (m.kind === 'ladder') L.ups[p]++; else if (m.kind === 'snake') L.downs[p]++;
+  if (m.to === 100) {
+    L.win = p; L.phase = 'over'; L.busy = false; L.note = '';
+    sfx.capture(); lsave(); lRender();
+    later(function () { lResult(); sfx.win(); buzz([30, 60, 30, 60, 60]); }, 700);
+    return;
+  }
+  if (!m.kind) sfx.place();
+  lsave(); lRender();
+  later(function () { L.cur = (L.cur + 1) % L.cfg.np; lsave(); lTurn(); }, m.kind || m.bounce ? 750 : 350);
+}
+function lAct() { if (L && L.phase === 'roll' && !L.busy && !lBot(L.cur)) lRoll(); }
+function lTap() {
+  if (!L || PAUSED) return;
+  sfx.unlock();
+  if (L.phase === 'roll' && !L.busy && !lBot(L.cur)) lRoll();
+}
+function lResult() {
+  if (!L || L.phase !== 'over') return;
+  const c = L.cfg, box = $('victory'), arr = [];
+  for (let p = 0; p < c.np; p++) arr.push({ p: p, s: L.pos[p] });
+  arr.sort(function (x, y) { return (x.p === L.win ? -1 : y.p === L.win ? 1 : 0) || (y.s - x.s) || (x.p - y.p); });
+  arr.forEach(function (x, i) { x.rank = i && x.s === arr[i - 1].s && i > 1 ? arr[i - 1].rank : i + 1; });
+  box.style.setProperty('--ac', 'var(--c' + L.win + ')');
+  $('vTitle').textContent = 'P' + (L.win + 1) + ' wins';
+  $('vSub').textContent = 'First to square 100, after ' + L.rolls + ' rolls in all.';
+  $('vList').innerHTML = arr.map(function (x) {
+    const u = L.ups[x.p], s = L.downs[x.p];
+    return '<li class="vrow pc' + x.p + (x.rank === 1 ? ' first' : '') + '"><span class="rk">' + x.rank + '</span>' +
+      '<span class="tab">' + (c.types[x.p] === 'human' ? ICON.human : ICON.bot) + '</span>' +
+      '<span class="nm">P' + (x.p + 1) + '<small>' + (u === 1 ? '1 ladder' : u + ' ladders') + ', ' + (s === 1 ? '1 snake' : s + ' snakes') + '</small></span>' +
+      '<span class="pts">' + x.s + '</span></li>';
+  }).join('');
+  $('vNote').hidden = false; $('vNote').textContent = 'The number is the square each pawn reached.';
+  box.classList.add('show');
+}
+function lStart(saved) {
+  GEN++; cancelPend(); stopTimer(); hideVictory(); closeNums();
+  clearInterval(pc.id); pc.on = false; pc.sec = -1; fspin = 0; lspin = 0;
+  G = null; P = null; F = null; APP = 'snakes'; pcfg.game = 'snakes';
+  showBoard('s'); $('clock').classList.remove('low');
+  L = (saved && lLoad(saved)) || lFresh({ np: scfg.np, types: scfg.types.slice(0, scfg.np), exact: scfg.exact });
+  lBuild(); lBadges();
+  if (L.phase === 'over') lRender(); else lTurn();
+  lsave();
 }
 
 /* ---------- fitting the screen ---------- */
@@ -3119,16 +3491,18 @@ function start(data) {
   svg = $('svg'); gBase = $('gBase'); gCells = $('gCells'); gPosts = $('gPosts'); gMarks = $('gMarks'); gWalls = $('gWalls'); gToks = $('gToks'); gPad = $('gPad');
   psvg = $('psvg'); pBase = $('pBase'); pCells = $('pCells'); pMarks = $('pMarks'); pInk = $('pInk'); pTok = $('pTok');
   fsvg = $('fsvg'); fBase = $('fBase'); fMarks = $('fMarks'); fTok = $('fTok'); fDie = $('fDie');
+  lsvg = $('lsvg'); lBase = $('lBase'); lTok = $('lTok'); lDie = $('lDie');
+  try { const c = JSON.parse(localStorage.getItem(SCFG_KEY) || 'null'); if (validScfg(c) && c.types.length === 4) scfg = c; } catch (e) {}
   try { const c = JSON.parse(localStorage.getItem(FCFG_KEY) || 'null'); if (validFcfg(c) && c.types.length === 4) fcfg = c; } catch (e) {}
   try { const c = JSON.parse(localStorage.getItem(CFG_KEY) || 'null'); if (validCfg(c) && c.types.length === 4) { cfg = c; if (cfg.rule !== 'ii') cfg.rule = 'classic'; } } catch (e) {}
   buildMenu(); syncMute();
 
-  $('board').addEventListener('click', function (ev) { if (APP === 'walls') onBoardTap(ev); else if (APP === 'fly') fTap(ev); else pTap(ev); });
+  $('board').addEventListener('click', function (ev) { if (APP === 'walls') onBoardTap(ev); else if (APP === 'fly') fTap(ev); else if (APP === 'snakes') lTap(); else pTap(ev); });
   $('board').addEventListener('contextmenu', function (e) { e.preventDefault(); });
   $('btnUndo').addEventListener('click', function () { sfx.unlock(); if (APP === 'walls') undo(); else pUndo(); });
-  $('btnAct').addEventListener('click', function () { sfx.unlock(); if (APP === 'fly') fAct(); else pAct(); });
+  $('btnAct').addEventListener('click', function () { sfx.unlock(); if (APP === 'fly') fAct(); else if (APP === 'snakes') lAct(); else pAct(); });
   $('btnRandom').addEventListener('click', function () { sfx.unlock(); randomize(); });
-  $('btnResults').addEventListener('click', function () { sfx.select(); if (APP === 'walls') showVictory(); else if (APP === 'fly') fResult(); else pResult(); });
+  $('btnResults').addEventListener('click', function () { sfx.select(); if (APP === 'walls') showVictory(); else if (APP === 'fly') fResult(); else if (APP === 'snakes') lResult(); else pResult(); });
   $('btnNew').addEventListener('click', function () { sfx.select(); buzz(10); hideVictory(); closeNums(); pcfg.game = APP; syncMenu(); openSheet('menu'); });
   $('btnHelp').addEventListener('click', function () { sfx.select(); buzz(10); syncHelp(); openSheet('help'); });
   $('btnHelpX').addEventListener('click', function () { closeSheet('help'); });
@@ -3136,11 +3510,12 @@ function start(data) {
   $('btnBack').addEventListener('click', function () { closeSheet('menu'); });
   $('btnStart').addEventListener('click', function () {
     saveApp();
-    if (pcfg.game === 'walls') { pLeave(); saveCfg(); newGame(); } else if (pcfg.game === 'fly') { saveFcfg(); fStart(null); } else pStart(pcfg.game, null);
+    if (pcfg.game === 'walls') { pLeave(); saveCfg(); newGame(); } else if (pcfg.game === 'fly') { saveFcfg(); fStart(null); } else if (pcfg.game === 'snakes') { saveScfg(); lStart(null); } else pStart(pcfg.game, null);
     closeSheet('menu'); sfx.place(); buzz(15);
   });
   $('btnMute').addEventListener('click', function () { sfx.setMuted(!sfx.muted); syncMute(); sfx.select(); buzz(10); });
   $('btnAgain').addEventListener('click', function () {
+    if (APP === 'snakes') { buzz(15); scfg = { np: L.cfg.np, types: L.cfg.types.concat(scfg.types.slice(L.cfg.np)), exact: L.cfg.exact }; lStart(null); return; }
     if (APP === 'fly') { buzz(15); fcfg = { np: F.cfg.np, types: F.cfg.types.concat(fcfg.types.slice(F.cfg.np)), planes: F.cfg.planes, take: F.cfg.take }; fStart(null); return; }
     if (APP !== 'walls') { buzz(15); pAgain(); return; }
     cfg = { N: G.cfg.N, np: G.cfg.np, types: G.cfg.types.concat(cfg.types.slice(G.cfg.np)), timer: G.cfg.timer, rule: G.cfg.rule };
@@ -3161,7 +3536,7 @@ function start(data) {
     if (e.key !== 'Escape') return;
     if (isOpen('nums')) closeNums();
     else if (isOpen('help')) closeSheet('help');
-    else if (isOpen('menu') && (APP === 'walls' ? G && !G.demo : APP === 'fly' ? !!F : !!P)) closeSheet('menu');
+    else if (isOpen('menu') && (APP === 'walls' ? G && !G.demo : APP === 'fly' ? !!F : APP === 'snakes' ? !!L : !!P)) closeSheet('menu');
     else hideVictory();
   });
   document.addEventListener('touchmove', function (e) {
@@ -3184,7 +3559,11 @@ function start(data) {
   if (data && data.app) { app = data.app; puzzle = data.puzzle || null; }       /* a hot reload brings its own state */
   else if (data && data.v === 1) app = null;
   if (validApp(app)) pcfg = { game: app.game, kmode: app.kmode, ksize: app.ksize, mmode: app.mmode };
-  if (pcfg.game === 'fly') {
+  if (pcfg.game === 'snakes') {
+    let ls = data && data.snakes ? data.snakes : null;
+    if (!ls) try { ls = JSON.parse(localStorage.getItem(SNL_KEY) || 'null'); } catch (e) {}
+    lStart(ls);
+  } else if (pcfg.game === 'fly') {
     let fs = data && data.fly ? data.fly : null;
     if (!fs) try { fs = JSON.parse(localStorage.getItem(FLY_KEY) || 'null'); } catch (e) {}
     fStart(fs);
@@ -3199,7 +3578,7 @@ const hot = window.claude && window.claude.hot;
 try {
   if (hot && hot.snapshot) hot.snapshot(function () {
     const s = snap();
-    s.app = { game: APP, kmode: pcfg.kmode, ksize: pcfg.ksize, mmode: pcfg.mmode }; s.puzzle = psnap(); s.fly = fsnap();
+    s.app = { game: APP, kmode: pcfg.kmode, ksize: pcfg.ksize, mmode: pcfg.mmode }; s.puzzle = psnap(); s.fly = fsnap(); s.snakes = lsnap();
     return s;
   });
 } catch (e) {}

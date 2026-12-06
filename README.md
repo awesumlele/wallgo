@@ -1,6 +1,6 @@
 # wallgo
 
-Cordon: four games for phones in one HTML page. A wall-building board game, two solo puzzles and Flying Chess.
+Cordon: five games for phones and tablets in one HTML page. A wall-building board game, two solo puzzles, Flying Chess and Snakes and Ladders.
 
 Play it: https://awesumlele.github.io/wallgo/
 
@@ -31,5 +31,11 @@ Pick the game at the top of the New game sheet.
 - Aeroplane chess (飞行棋) for 2 to 4 players, any mix of humans (pass and play) and bots (easy, medium, hard).
 - 2 or 4 planes each. Take off on a 6, or on a 5 or 6.
 - Own-colour squares jump 4 on, the dashed shortcut flies 12 on, landing on rivals sends them home, and the centre needs an exact roll.
+
+## Snakes and Ladders
+
+- The classic 10x10 board, 2 to 4 pawns, each moved by a human or a bot.
+- Tap the board or Roll. Ladders climb, snakes slide you down.
+- Finish on an exact roll to 100 (extra steps bounce back), or with any roll that reaches it.
 
 Everything lives in `index.html`. There is no build step and nothing to install. To update the games, replace `index.html`.
