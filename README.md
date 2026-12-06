@@ -1,6 +1,6 @@
 # wallgo
 
-Cordon: three games for phones in one HTML page. A wall-building board game and two solo puzzles.
+Cordon: four games for phones in one HTML page. A wall-building board game, two solo puzzles and Flying Chess.
 
 Play it: https://awesumlele.github.io/wallgo/
 
@@ -25,5 +25,11 @@ Pick the game at the top of the New game sheet.
 - Trial: 60 minutes and no running totals. Check the grid when it is full.
 - Practice: no clock, and every line shows its total at the edge.
 - Watch: the page fills the grid by the up-and-right method.
+
+## Flying Chess
+
+- Aeroplane chess (飞行棋) for 2 to 4 players, any mix of humans (pass and play) and bots (easy, medium, hard).
+- 2 or 4 planes each. Take off on a 6, or on a 5 or 6.
+- Own-colour squares jump 4 on, the dashed shortcut flies 12 on, landing on rivals sends them home, and the centre needs an exact roll.
 
 Everything lives in `index.html`. There is no build step and nothing to install. To update the games, replace `index.html`.
