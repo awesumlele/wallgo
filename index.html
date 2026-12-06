@@ -323,6 +323,18 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .ldie .db { fill: var(--ink); stroke: rgb(var(--ac)); stroke-width: 10; filter: drop-shadow(0 8px 12px rgb(0 0 0 / .6)); }
 .ldie .dp { fill: #0c0e12; }
 .ldie.spin .din { animation: dspin .55s linear; }
+/* connect 4 */
+#csvg { display: block; width: 100%; height: 100%; }
+.c4back { fill: #0b1020; }
+.c4frame { fill: #2356c9; }
+.c4rim { fill: none; stroke: #173f9c; stroke-width: 5; }
+.c4foot { fill: #173f9c; }
+.c4d .body { fill: rgb(var(--pc)); stroke: rgb(0 0 0 / .25); stroke-width: 2; }
+.c4d .cgl { fill: url(#cgloss); }
+.c4d .c4in { fill: none; stroke: rgb(0 0 0 / .18); stroke-width: 4; }
+.c4ghost { opacity: .55; }
+.c4win .c4in { stroke: #fff; stroke-width: 9; animation: c4pulse .9s ease-in-out infinite; }
+@keyframes c4pulse { 50% { opacity: .55; } }
 @keyframes dspin { 0% { transform: rotate(0); } 100% { transform: rotate(360deg); } }
 @keyframes blink { 50% { opacity: .35; } }
 @keyframes dot { 0%, 60%, 100% { opacity: .25; } 30% { opacity: 1; } }
@@ -433,6 +445,21 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
         </defs>
         <g id="lBase"></g><g id="lTok"></g><g id="lDie"></g>
       </svg>
+      <!-- connect 4: a 7 by 6 frame, with a strip above it for the disc about to drop -->
+      <svg id="csvg" xmlns="http://www.w3.org/2000/svg" viewBox="-9 -109 718 718" role="img" aria-label="Connect 4 board" hidden>
+        <defs>
+          <radialGradient id="cgloss" cx="0.35" cy="0.3" r="0.75">
+            <stop offset="0" stop-color="#fff" stop-opacity="0.5"/>
+            <stop offset="0.5" stop-color="#fff" stop-opacity="0"/>
+            <stop offset="1" stop-color="#000" stop-opacity="0.25"/>
+          </radialGradient>
+          <mask id="c4holes" maskUnits="userSpaceOnUse" x="-20" y="-20" width="760" height="660">
+            <rect x="-20" y="-20" width="760" height="660" fill="#fff"/>
+            <g fill="#000"><circle cx="50" cy="50" r="41"/><circle cx="150" cy="50" r="41"/><circle cx="250" cy="50" r="41"/><circle cx="350" cy="50" r="41"/><circle cx="450" cy="50" r="41"/><circle cx="550" cy="50" r="41"/><circle cx="650" cy="50" r="41"/><circle cx="50" cy="150" r="41"/><circle cx="150" cy="150" r="41"/><circle cx="250" cy="150" r="41"/><circle cx="350" cy="150" r="41"/><circle cx="450" cy="150" r="41"/><circle cx="550" cy="150" r="41"/><circle cx="650" cy="150" r="41"/><circle cx="50" cy="250" r="41"/><circle cx="150" cy="250" r="41"/><circle cx="250" cy="250" r="41"/><circle cx="350" cy="250" r="41"/><circle cx="450" cy="250" r="41"/><circle cx="550" cy="250" r="41"/><circle cx="650" cy="250" r="41"/><circle cx="50" cy="350" r="41"/><circle cx="150" cy="350" r="41"/><circle cx="250" cy="350" r="41"/><circle cx="350" cy="350" r="41"/><circle cx="450" cy="350" r="41"/><circle cx="550" cy="350" r="41"/><circle cx="650" cy="350" r="41"/><circle cx="50" cy="450" r="41"/><circle cx="150" cy="450" r="41"/><circle cx="250" cy="450" r="41"/><circle cx="350" cy="450" r="41"/><circle cx="450" cy="450" r="41"/><circle cx="550" cy="450" r="41"/><circle cx="650" cy="450" r="41"/><circle cx="50" cy="550" r="41"/><circle cx="150" cy="550" r="41"/><circle cx="250" cy="550" r="41"/><circle cx="350" cy="550" r="41"/><circle cx="450" cy="550" r="41"/><circle cx="550" cy="550" r="41"/><circle cx="650" cy="550" r="41"/></g>
+          </mask>
+        </defs>
+        <g id="cDisc"></g><g id="cFrame"></g><g id="cTop"></g>
+      </svg>
       <div id="toast" class="toast" aria-hidden="true"></div>
     </div>
   </main>
@@ -475,6 +502,10 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
     <div id="setMagic" class="sh-set" hidden>
     <div class="row"><span class="lbl">Mode</span><div id="segMmode" class="seg" role="group" aria-label="Magic Square mode"></div><p id="mmodeNote" class="note"></p></div>
     </div>
+    <div id="setC4" class="sh-set" hidden>
+    <div id="cprows" class="prows"></div>
+    <div class="row"><span class="lbl"></span><p class="note" style="margin:0">Red goes first in game 1, then the players take turns to start.</p></div>
+    </div>
     <div id="setSnakes" class="sh-set" hidden>
     <div class="row"><span class="lbl">Players</span><div id="segSnp" class="seg" role="group" aria-label="Snakes and Ladders players"></div><p class="note">Each pawn is moved by a human or a bot.</p></div>
     <div id="sprows" class="prows"></div>
@@ -513,6 +544,14 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
       <li><span><b>Goal.</b> All 7 rows, all 7 columns and both long diagonals must add up to 175.</span></li>
       <li><span><b>Trial.</b> You have 60 minutes and no running totals. Check the grid when it is full. In practice every line shows its total at the edge.</span></li>
       <li><span><b>Method.</b> From the 1, write each next number one square up and one to the right, wrapping round at the edges. If that square is taken, go one square straight down instead.</span></li>
+    </ol>
+    <ol id="helpC4" class="rules" hidden>
+      <li><span><b>Drop.</b> Tap a column. Your disc falls to the lowest empty hole.</span></li>
+      <li><span><b>Win.</b> Make four of your discs in a row: across, up and down, or on a slant.</span></li>
+      <li><span><b>Block.</b> Watch for three of your rival's in a row with a gap, and drop a disc into it.</span></li>
+      <li><span><b>Draw.</b> If all 42 holes fill up with no four in a row, nobody wins.</span></li>
+      <li><span><b>Undo.</b> Takes back your last disc, and the bot's reply.</span></li>
+      <li><span><b>Score.</b> The badges count games won. Play again keeps the score and the other player starts.</span></li>
     </ol>
     <ol id="helpSnakes" class="rules" hidden>
       <li><span><b>Roll.</b> Tap the board or Roll. Your pawn moves that many squares, starting from square 1 and winding up the board.</span></li>
@@ -1270,6 +1309,98 @@ const LE = (function () {
   }
   return { LADDERS: LADDERS, SNAKES: SNAKES, move: move, cell: cell };
 })();
+
+/* Rules and bots for Connect 4: 7 columns, 6 rows. Square i = row * 7 + column, row 0 at the bottom.
+   g holds 0 for empty, 1 or 2 for a player's disc. No DOM access here either. */
+const CE = (function () {
+  const W = 7, H = 6, N = 42, ORDER = [3, 2, 4, 1, 5, 0, 6], WIN = 100000;
+  const WINS = [];                                  /* every line of four squares */
+  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+    [[0, 1], [1, 0], [1, 1], [1, -1]].forEach(function (d) {
+      const r3 = r + 3 * d[0], c3 = c + 3 * d[1];
+      if (r3 < H && c3 >= 0 && c3 < W) WINS.push([0, 1, 2, 3].map(function (k) { return (r + k * d[0]) * W + c + k * d[1]; }));
+    });
+  }
+  const BY = [];                                    /* the lines through each square */
+  for (let i = 0; i < N; i++) BY.push([]);
+  WINS.forEach(function (w) { w.forEach(function (i) { BY[i].push(w); }); });
+
+  function make() { return { g: new Int8Array(N), h: new Int8Array(W), n: 0 }; }
+  function canPlay(S, c) { return c >= 0 && c < W && S.h[c] < H; }
+  function play(S, c, p) { const i = S.h[c] * W + c; S.g[i] = p + 1; S.h[c]++; S.n++; return i; }
+  function unplay(S, c) { S.h[c]--; S.g[S.h[c] * W + c] = 0; S.n--; }
+  /* the four squares in a row through square i, or null */
+  function line(S, i) {
+    const v = S.g[i];
+    if (!v) return null;
+    const ls = BY[i];
+    for (let k = 0; k < ls.length; k++) { const w = ls[k]; if (S.g[w[0]] === v && S.g[w[1]] === v && S.g[w[2]] === v && S.g[w[3]] === v) return w; }
+    return null;
+  }
+  function evalPos(S, p) {                          /* from the point of view of p, who is to move */
+    const me = p + 1, op = 2 - p;
+    let v = 0;
+    for (let k = 0; k < WINS.length; k++) {
+      const w = WINS[k];
+      let a = 0, b = 0;
+      for (let j = 0; j < 4; j++) { const x = S.g[w[j]]; if (x === me) a++; else if (x === op) b++; }
+      if (a && !b) v += a === 3 ? 6 : a === 2 ? 2 : 0;
+      else if (b && !a) v -= b === 3 ? 6 : b === 2 ? 2 : 0;
+    }
+    for (let r = 0; r < H; r++) { const x = S.g[r * W + 3]; if (x === me) v += 3; else if (x === op) v -= 3; }
+    return v;
+  }
+  function negamax(S, p, d, a, b, ctx) {
+    if (S.n === N) return 0;
+    for (let k = 0; k < W; k++) {                   /* a win now ends the search */
+      const c = ORDER[k];
+      if (!canPlay(S, c)) continue;
+      const i = play(S, c, p), won = line(S, i);
+      unplay(S, c);
+      if (won) return WIN - S.n;
+    }
+    if (d === 0 || ++ctx.nodes > ctx.budget) return evalPos(S, p);
+    let best = -Infinity;
+    for (let k = 0; k < W; k++) {
+      const c = ORDER[k];
+      if (!canPlay(S, c)) continue;
+      play(S, c, p);
+      const v = -negamax(S, 1 - p, d - 1, -b, -a, ctx);
+      unplay(S, c);
+      if (v > best) best = v;
+      if (v > a) a = v;
+      if (a >= b) break;
+    }
+    return best;
+  }
+  /* a column for p. easy: takes a win and blocks some of the time, else plays near the middle at random;
+     medium: looks 4 moves ahead; hard: 8 moves ahead. */
+  function pick(S, p, level, rng) {
+    const cols = ORDER.filter(function (c) { return canPlay(S, c); });
+    if (!cols.length) return -1;
+    if (level === 'easy') {
+      for (let t = 0; t < 2; t++) {                 /* t 0: own win, t 1: block */
+        if (rng() > (t ? 0.6 : 0.9)) continue;
+        for (let k = 0; k < cols.length; k++) { const i = play(S, cols[k], t ? 1 - p : p), w = line(S, i); unplay(S, cols[k]); if (w) return cols[k]; }
+      }
+      const wt = cols.map(function (c) { return 4 - Math.abs(3 - c) + rng() * 3; });
+      let bi = 0;
+      for (let k = 1; k < cols.length; k++) if (wt[k] > wt[bi]) bi = k;
+      return cols[bi];
+    }
+    const depth = level === 'hard' ? 8 : 4, ctx = { nodes: 0, budget: level === 'hard' ? 1500000 : 200000 };
+    let best = -Infinity, pickc = cols[0];
+    cols.forEach(function (c) {
+      const i = play(S, c, p);
+      const v = line(S, i) ? WIN : -negamax(S, 1 - p, depth - 1, -Infinity, Infinity, ctx);
+      unplay(S, c);
+      const vv = v + rng() * (level === 'hard' ? 0.5 : 3);
+      if (vv > best) { best = vv; pickc = c; }
+    });
+    return pickc;
+  }
+  return { W: W, H: H, N: N, make: make, canPlay: canPlay, play: play, unplay: unplay, line: line, pick: pick };
+})();
 /*</ENGINE>*/
 
 /* ---------- sound and haptics ---------- */
@@ -2026,7 +2157,15 @@ function mkSeg(host, key, opts, onPick) {
 }
 function buildMenu() {
   const modes = [{ v: 'trial', label: 'Trial' }, { v: 'practice', label: 'Practice' }, { v: 'watch', label: 'Watch' }];
-  segs.game = mkSeg($('segGame'), 'game', [{ v: 'walls', label: 'Walls' }, { v: 'knight', label: "Knight's Tour" }, { v: 'magic', label: 'Magic Square' }, { v: 'fly', label: 'Flying Chess' }, { v: 'snakes', label: 'Snakes and Ladders' }], function (v) { pcfg.game = v; });
+  segs.game = mkSeg($('segGame'), 'game', [{ v: 'walls', label: 'Walls' }, { v: 'knight', label: "Knight's Tour" }, { v: 'magic', label: 'Magic Square' }, { v: 'fly', label: 'Flying Chess' }, { v: 'snakes', label: 'Snakes and Ladders' }, { v: 'c4', label: 'Connect 4' }], function (v) { pcfg.game = v; });
+  segs.crows = [];
+  for (let p = 0; p < 2; p++) {
+    const row = document.createElement('div');
+    row.className = 'row prow pc' + CCOL[p];
+    row.innerHTML = '<span class="lbl"><i class="chip"></i>P' + (p + 1) + '</span><div class="seg" role="group" aria-label="Connect 4 player ' + (p + 1) + '"></div>';
+    $('cprows').appendChild(row);
+    segs.crows.push(mkSeg(row.lastChild, 'cp' + (p + 1), [{ v: 'human', label: 'Human' }, { v: 'easy', label: 'Easy' }, { v: 'medium', label: 'Medium' }, { v: 'hard', label: 'Hard' }], (function (i) { return function (v) { ccfg.types[i] = v; }; })(p)));
+  }
   segs.snp = mkSeg($('segSnp'), 'splayers', [{ v: 2, label: '2' }, { v: 3, label: '3' }, { v: 4, label: '4' }], function (v) { scfg.np = v; });
   segs.sexact = mkSeg($('segSexact'), 'sexact', [{ v: true, label: 'Exact 100' }, { v: false, label: 'Any roll' }], function (v) { scfg.exact = v; });
   segs.srows = [];
@@ -2073,7 +2212,8 @@ function syncMenu() {
   /* the sheet shows the rows of the game picked at the top */
   const g = pcfg.game;
   segs.game(g); segs.kmode(pcfg.kmode); segs.ksize(pcfg.ksize); segs.mmode(pcfg.mmode);
-  $('setWalls').hidden = g !== 'walls'; $('setKnight').hidden = g !== 'knight'; $('setMagic').hidden = g !== 'magic'; $('setFly').hidden = g !== 'fly'; $('setSnakes').hidden = g !== 'snakes';
+  $('setWalls').hidden = g !== 'walls'; $('setKnight').hidden = g !== 'knight'; $('setMagic').hidden = g !== 'magic'; $('setFly').hidden = g !== 'fly'; $('setSnakes').hidden = g !== 'snakes'; $('setC4').hidden = g !== 'c4';
+  segs.crows.forEach(function (sync, p) { sync(ccfg.types[p]); });
   segs.snp(scfg.np); segs.sexact(scfg.exact);
   segs.srows.forEach(function (r, p) { r.row.hidden = p >= scfg.np; r.sync(scfg.types[p]); });
   $('sexactNote').textContent = scfg.exact ? 'Land on 100 exactly; extra steps bounce back.' : 'Any roll that reaches 100 wins. Quicker for small children.';
@@ -2082,14 +2222,14 @@ function syncMenu() {
   segs.frows.forEach(function (r, p) { r.row.hidden = p >= fcfg.np; if (p < fcfg.np) r.row.className = 'row prow pc' + SEATC[fseats[p]]; r.sync(fcfg.types[p]); });
   $('fplanesNote').textContent = fcfg.planes === 2 ? 'A short game, good for small children.' : 'The full game.';
   $('rowKsize').hidden = pcfg.kmode === 'trial';
-  $('menuSub').textContent = g === 'snakes' ? 'Climb the ladders, dodge the snakes, first to 100 wins.' : g === 'fly' ? 'Roll the dice, take off and race every plane home.' : g === 'knight' ? 'Land the knight on every square, once each.' : g === 'magic' ? 'Fill the 7×7 grid so every line adds up to 175.' : 'Build walls, seal off territory, own the most squares.';
+  $('menuSub').textContent = g === 'c4' ? 'Drop discs, get four in a row before your rival does.' : g === 'snakes' ? 'Climb the ladders, dodge the snakes, first to 100 wins.' : g === 'fly' ? 'Roll the dice, take off and race every plane home.' : g === 'knight' ? 'Land the knight on every square, once each.' : g === 'magic' ? 'Fill the 7×7 grid so every line adds up to 175.' : 'Build walls, seal off territory, own the most squares.';
   $('kmodeNote').textContent = pcfg.kmode === 'trial' ? '6×6, 7×7, then 8×8 inside 60 minutes. A dead end wipes the board.' : pcfg.kmode === 'practice' ? 'One board, no clock. Undo as often as you like.' : 'See a full tour drawn square by square.';
   $('ksizeNote').textContent = pcfg.ksize * pcfg.ksize + ' squares.' + (pcfg.ksize === 8 ? ' A full chessboard.' : '');
   $('mmodeNote').textContent = pcfg.mmode === 'trial' ? '60 minutes, no running totals. Check the grid when it is full.' : pcfg.mmode === 'practice' ? 'No clock. Every line shows its total at the edge.' : 'See the up-and-right method fill the grid.';
-  $('btnBack').hidden = APP === 'walls' ? !G || G.demo : APP === 'fly' ? !F : APP === 'snakes' ? !L : !P;
+  $('btnBack').hidden = APP === 'walls' ? !G || G.demo : APP === 'fly' ? !F : APP === 'snakes' ? !L : APP === 'c4' ? !C : !P;
 }
 function syncHelp() {             /* the rules sheet follows the game on screen, and for the wall game the rule set in play */
-  $('helpWalls').hidden = APP !== 'walls'; $('helpKnight').hidden = APP !== 'knight'; $('helpMagic').hidden = APP !== 'magic'; $('helpFly').hidden = APP !== 'fly'; $('helpSnakes').hidden = APP !== 'snakes';
+  $('helpWalls').hidden = APP !== 'walls'; $('helpKnight').hidden = APP !== 'knight'; $('helpMagic').hidden = APP !== 'magic'; $('helpFly').hidden = APP !== 'fly'; $('helpSnakes').hidden = APP !== 'snakes'; $('helpC4').hidden = APP !== 'c4';
   $('hExact').textContent = (L ? L.cfg.exact : scfg.exact) ? 'The first pawn to land exactly on 100 wins. A roll that goes past it bounces back.' : 'The first pawn to reach 100 wins.';
   const take = (F ? F.cfg.take : fcfg.take) === 5 ? 'a 5 or a 6' : 'a 6';
   $('hTake').textContent = 'Every plane starts in its hangar. Roll ' + take + ' to move one onto the launch pad; the next roll flies it out onto the ring.';
@@ -2190,7 +2330,7 @@ const pc = { id: 0, end: 0, on: false, sec: -1 };  /* the trial clock */
 
 function mmss(ms) { const s = Math.max(0, Math.ceil(ms / 1000)); return ((s / 60) | 0) + ':' + (s % 60 < 10 ? '0' : '') + s % 60; }
 function validApp(a) {
-  return !!a && (a.game === 'walls' || a.game === 'knight' || a.game === 'magic' || a.game === 'fly' || a.game === 'snakes') &&
+  return !!a && (a.game === 'walls' || a.game === 'knight' || a.game === 'magic' || a.game === 'fly' || a.game === 'snakes' || a.game === 'c4') &&
     MODES.indexOf(a.kmode) >= 0 && MODES.indexOf(a.mmode) >= 0 && SIZES.indexOf(a.ksize) >= 0;
 }
 function saveApp() { try { localStorage.setItem(APP_KEY, JSON.stringify(pcfg)); } catch (e) {} }
@@ -2673,7 +2813,7 @@ function pStart(game, saved) {
   clearInterval(pc.id); pc.on = false; pc.sec = -1;
   G = null;                          /* the wall game is put away; Start game deals a new one */
   APP = game;
-  F = null; L = null; showBoard('p');
+  F = null; L = null; C = null; showBoard('p');
   P = (saved && (game === 'knight' ? ktLoad(saved) : msLoad(saved))) || (game === 'knight' ? ktFresh(pcfg.kmode, pcfg.ksize) : msFresh(pcfg.mmode));
   pcfg.game = game;
   if (game === 'magic') pcfg.mmode = P.mode;
@@ -2689,7 +2829,7 @@ function pLeave() {                /* back to the wall game's board */
   if (APP === 'walls') return;
   GEN++; cancelPend(); closeNums(); hideVictory();
   pcHold(); clearInterval(pc.id); pc.on = false;
-  P = null; F = null; L = null; fspin = 0; lspin = 0; APP = 'walls';
+  P = null; F = null; L = null; C = null; fspin = 0; lspin = 0; APP = 'walls';
   showBoard('w');
   $('btnAct').hidden = true; $('btnAct').parentNode.classList.remove('three'); $('clock').classList.remove('low');
 }
@@ -3118,12 +3258,13 @@ function showBoard(which) {
   psvg.toggleAttribute('hidden', which !== 'p');
   fsvg.toggleAttribute('hidden', which !== 'f');
   lsvg.toggleAttribute('hidden', which !== 's');
+  csvg.toggleAttribute('hidden', which !== 'c');
 }
 /* put flying chess on screen: a saved game if it loads, else a new one as set up in the menu */
 function fStart(saved) {
   GEN++; cancelPend(); stopTimer(); hideVictory(); closeNums();
   clearInterval(pc.id); pc.on = false; pc.sec = -1; fspin = 0;
-  G = null; P = null; L = null; lspin = 0; APP = 'fly'; pcfg.game = 'fly';
+  G = null; P = null; L = null; C = null; lspin = 0; APP = 'fly'; pcfg.game = 'fly';
   showBoard('f'); $('clock').classList.remove('low');
   F = (saved && fLoad(saved)) || fFresh({ np: fcfg.np, types: fcfg.types.slice(0, fcfg.np), planes: fcfg.planes, take: fcfg.take });
   fBuild(); fBadges();
@@ -3412,12 +3553,241 @@ function lResult() {
 function lStart(saved) {
   GEN++; cancelPend(); stopTimer(); hideVictory(); closeNums();
   clearInterval(pc.id); pc.on = false; pc.sec = -1; fspin = 0; lspin = 0;
-  G = null; P = null; F = null; APP = 'snakes'; pcfg.game = 'snakes';
+  G = null; P = null; F = null; C = null; APP = 'snakes'; pcfg.game = 'snakes';
   showBoard('s'); $('clock').classList.remove('low');
   L = (saved && lLoad(saved)) || lFresh({ np: scfg.np, types: scfg.types.slice(0, scfg.np), exact: scfg.exact });
   lBuild(); lBadges();
   if (L.phase === 'over') lRender(); else lTurn();
   lsave();
+}
+
+/* ---------- connect 4 ---------- */
+/* Two players drop discs into a 7 by 6 frame. Its board is #csvg and its state C. The score runs across
+   games; Play again lets the other player start. Board units: one hole is U; the strip above the frame
+   (y from -U to 0) shows the disc about to drop. */
+const C4_KEY = 'cordon.c4', CCFG_KEY = 'cordon.c4setup', CCOL = [1, 2];   /* red and yellow */
+let ccfg = { types: ['human', 'medium'] };
+let C = null, csvg, cDisc, cFrame, cTop, cdiscs = [], chover = 3;
+
+function validCcfg(c) { return !!c && Array.isArray(c.types) && c.types.length === 2 && c.types.every(function (t) { return !!KIND[t]; }); }
+function saveCcfg() { try { localStorage.setItem(CCFG_KEY, JSON.stringify(ccfg)); } catch (e) {} }
+function cBot(p) { return C.cfg.types[p] !== 'human'; }
+function cxy(i) { return [(i % 7) * U + U / 2, (5 - ((i / 7) | 0)) * U + U / 2]; }
+function cFresh(c, first, tally) {
+  return { cfg: c, S: CE.make(), moves: [], first: first, cur: first, win: null, over: false, busy: false, tally: tally || [0, 0, 0] };
+}
+function csnap() { return C ? { v: 1, cfg: C.cfg, moves: C.moves, first: C.first, tally: C.tally } : null; }
+function csave() { const s = csnap(); if (s) try { localStorage.setItem(C4_KEY, JSON.stringify(s)); } catch (e) {} }
+function cLoad(d) {
+  try {
+    if (!d || d.v !== 1 || !validCcfg(d.cfg) || !Array.isArray(d.moves) || d.moves.length > 42 || (d.first !== 0 && d.first !== 1)) return null;
+    const t = Array.isArray(d.tally) && d.tally.length === 3 ? d.tally.map(function (x) { return x > 0 ? x | 0 : 0; }) : [0, 0, 0];
+    const c = cFresh({ types: d.cfg.types.slice() }, d.first, t);
+    for (let k = 0; k < d.moves.length; k++) {
+      const col = d.moves[k];
+      if (c.over || col !== (col | 0) || !CE.canPlay(c.S, col)) return null;
+      cApply(c, col, false);
+    }
+    return c;
+  } catch (e) { return null; }
+}
+function cApply(c, col, count) {                   /* drop a disc for the player to move; true if it ended the game */
+  const i = CE.play(c.S, col, c.cur);
+  c.moves.push(col);
+  const w = CE.line(c.S, i);
+  if (w) { c.win = { p: c.cur, cells: w }; c.over = true; if (count) c.tally[c.cur]++; }
+  else if (c.S.n === 42) { c.over = true; if (count) c.tally[2]++; }
+  else c.cur = 1 - c.cur;
+  return i;
+}
+
+/* --- drawing --- */
+function cBuild() {
+  [cDisc, cFrame, cTop].forEach(function (g) { g.textContent = ''; });
+  cdiscs = [];
+  sv('rect', { class: 'c4back', x: 0, y: 0, width: 700, height: 600, rx: 10 }, cDisc);
+  /* the frame: a blue panel with 42 holes cut out by a mask, drawn over the discs */
+  sv('rect', { class: 'c4frame', x: -8, y: -8, width: 716, height: 624, rx: 22, mask: 'url(#c4holes)' }, cFrame);
+  for (let i = 0; i < 42; i++) { const q = cxy(i); sv('circle', { class: 'c4rim', cx: q[0], cy: q[1], r: 41 }, cFrame); }
+  sv('rect', { class: 'c4foot', x: -22, y: 600, width: 744, height: 18, rx: 6 }, cFrame);
+}
+function cDiscEl(p, x, y) {
+  const g = sv('g', { class: 'tok c4d pc' + CCOL[p], transform: 'translate(' + x + ',' + y + ')' }, cDisc);
+  sv('circle', { class: 'body', r: 40 }, g);
+  sv('circle', { class: 'cgl', r: 40 }, g);
+  sv('circle', { class: 'c4in', r: 27 }, g);
+  return g;
+}
+function cDraw() {                                  /* every disc in its hole, as after a reload or an undo */
+  cdiscs.forEach(function (e) { e.remove(); });
+  cdiscs = [];
+  const S = CE.make();
+  C.moves.forEach(function (col, k) { const p = (C.first + k) % 2, i = CE.play(S, col, p), q = cxy(i); cdiscs.push(cDiscEl(p, q[0], q[1])); });
+}
+function cRender() {
+  if (!C) return;
+  const human = !C.over && !cBot(C.cur) && !C.busy;
+  cTop.textContent = '';
+  if (human && CE.canPlay(C.S, chover)) {           /* the disc waiting above the frame */
+    const g = sv('g', { class: 'tok c4d c4ghost pc' + CCOL[C.cur], transform: 'translate(' + (chover * U + U / 2) + ',' + (-U / 2 - 4) + ')' }, cTop);
+    sv('circle', { class: 'body', r: 40 }, g); sv('circle', { class: 'c4in', r: 27 }, g);
+  }
+  const win = C.win ? C.win.cells : [];
+  if (win.length) {
+    const S = CE.make();
+    C.moves.forEach(function (col, k) { const i = CE.play(S, col, (C.first + k) % 2); cdiscs[k].classList.toggle('c4win', win.indexOf(i) >= 0); });
+  }
+  cHud();
+}
+function cHud() {
+  const p = C.cur, bot = cBot(p);
+  root.style.setProperty('--ac', C.over && !C.win ? '243 241 234' : 'var(--c' + CCOL[C.win ? C.win.p : p] + ')');
+  badgeEls.forEach(function (b, q) {
+    const s = String(C.tally[q]);
+    if (b.sc.textContent !== s) b.sc.textContent = s;
+    b.root.classList.toggle('on', !C.over && q === p);
+    b.root.classList.toggle('think', !C.over && q === p && bot);
+  });
+  let t, dots = false, tag = C.over ? 'End' : 'P' + (p + 1);
+  if (C.win) t = 'P' + (C.win.p + 1) + ' wins with four in a row';
+  else if (C.over) t = 'Board full. A draw';
+  else if (bot) { t = 'Thinking'; dots = true; }
+  else if (C.busy) t = 'Dropping';
+  else t = 'Tap a column to drop a disc';
+  const key = 'c4|' + tag + '|' + t + '|' + dots, pr = $('prompt');
+  if (pr.getAttribute('data-k') !== key) {
+    pr.setAttribute('data-k', key); $('tag').textContent = tag; pr.textContent = t;
+    if (dots) { const s = document.createElement('span'); s.className = 'dots'; s.innerHTML = '<i></i><i></i><i></i>'; pr.appendChild(s); }
+  }
+  const g = C.tally[0] + C.tally[1] + C.tally[2] + (C.over ? 0 : 1);
+  $('info').textContent = 'Game ' + g + (C.tally[2] ? ', ' + (C.tally[2] === 1 ? '1 draw' : C.tally[2] + ' draws') : '');
+  const bu = $('btnUndo'), ba = $('btnAct');
+  bu.parentNode.classList.remove('three');
+  bu.hidden = false;
+  if (bu.textContent !== 'Undo move') bu.textContent = 'Undo move';
+  bu.disabled = C.busy || !cUndoable();
+  ba.hidden = true;
+  $('btnRandom').hidden = true;
+  $('btnResults').hidden = !C.over;
+  if (C.over) bu.hidden = true;
+  $('clock').hidden = true; $('tbar').hidden = true;
+}
+function cBadges() {
+  const host = $('badges');
+  host.className = 'badges n2'; host.textContent = ''; badgeEls = [];
+  for (let p = 0; p < 2; p++) {
+    const b = document.createElement('div');
+    b.className = 'badge pc' + CCOL[p];
+    b.innerHTML = '<span class="tab">' + (C.cfg.types[p] === 'human' ? ICON.human : ICON.bot) + '</span>' +
+      '<span class="who"><span class="nm">P' + (p + 1) + '</span><span class="kind">' + KIND[C.cfg.types[p]] + ', wins</span></span><span class="sc">0</span>';
+    host.appendChild(b);
+    badgeEls.push({ root: b, sc: b.querySelector('.sc') });
+  }
+}
+
+/* --- turns --- */
+function cTurn() {
+  C.busy = false;
+  cRender();
+  if (!C.over && cBot(C.cur)) {
+    C.busy = true; cRender();
+    later(function () { cDrop(CE.pick(C.S, C.cur, C.cfg.types[C.cur], Math.random)); }, AI_MS + 150);
+  }
+}
+function cDrop(col) {
+  if (!C || C.over || !CE.canPlay(C.S, col)) return;
+  const p = C.cur, i = cApply(C, col, true), q = cxy(i), gen = GEN;
+  C.busy = true; chover = col;
+  const el = cDiscEl(p, q[0], -U / 2);
+  cdiscs.push(el);
+  cRender();
+  sfx.select();
+  const t0 = performance.now(), dist = q[1] + U / 2, ms = REDUCED || PAUSED ? 0 : 160 + dist * 0.35;
+  function land() {
+    if (gen !== GEN) return;
+    el.setAttribute('transform', 'translate(' + q[0] + ',' + q[1] + ')');
+    sfx.place(); buzz(12);
+    csave();
+    if (C.over) {
+      C.busy = false; cRender();
+      if (C.win) sfx.capture();
+      later(function () { cResult(); sfx.win(); buzz([30, 60, 30, 60, 60]); }, C.win ? 900 : 500);
+      return;
+    }
+    cTurn();
+  }
+  if (!ms) { land(); return; }
+  (function frame() {
+    if (gen !== GEN) return;
+    const t = Math.min(1, (performance.now() - t0) / ms);
+    let e = t * t;                                  /* falls faster and faster, then a small bounce */
+    el.setAttribute('transform', 'translate(' + q[0] + ',' + (-U / 2 + dist * e).toFixed(1) + ')');
+    if (t < 1) requestAnimationFrame(frame); else land();
+  })();
+}
+function cUndoable() {                              /* a human can take back a move of their own */
+  if (!C || !C.moves.length) return false;
+  for (let k = C.moves.length - 1; k >= 0; k--) if (!cBot((C.first + k) % 2)) return true;
+  return false;
+}
+function cUndo() {
+  if (!C || C.busy || !cUndoable()) return;
+  GEN++; cancelPend();
+  if (C.over) { if (C.win) C.tally[C.win.p]--; else C.tally[2]--; }
+  /* take back moves until one of a human's own is gone and it is a human's turn */
+  let k = C.moves.length;
+  do { k--; } while (k > 0 && cBot((C.first + k) % 2));
+  const keep = C.moves.slice(0, k), c = cFresh(C.cfg, C.first, C.tally);
+  keep.forEach(function (col) { cApply(c, col, false); });
+  C = c;
+  sfx.undo(); buzz(10);
+  cDraw(); csave(); cTurn();
+}
+function cTap(ev) {
+  if (!C || PAUSED || C.over || C.busy || cBot(C.cur)) return;
+  sfx.unlock();
+  const col = cCol(ev);
+  if (col < 0) return;
+  if (!CE.canPlay(C.S, col)) { nope(); toast('That column is full'); return; }
+  cDrop(col);
+}
+function cCol(ev) {
+  const b = csvg.getBoundingClientRect(), size = Math.min(b.width, b.height);
+  if (!size) return -1;
+  const ux = (ev.clientX - (b.left + (b.width - size) / 2)) / size * 718 - 9;
+  return ux < -9 || ux > 709 ? -1 : Math.max(0, Math.min(6, Math.floor(ux / U)));
+}
+function cHover(ev) {
+  if (!C || C.over || C.busy || cBot(C.cur)) return;
+  const col = cCol(ev);
+  if (col >= 0 && col !== chover) { chover = col; cRender(); }
+}
+function cResult() {
+  if (!C || !C.over) return;
+  const box = $('victory'), w = C.win ? C.win.p : -1;
+  box.style.setProperty('--ac', w >= 0 ? 'var(--c' + CCOL[w] + ')' : '243 241 234');
+  $('vTitle').textContent = w >= 0 ? 'P' + (w + 1) + ' wins' : 'Draw';
+  $('vSub').textContent = w >= 0 ? 'Four in a row after ' + C.moves.length + ' discs.' : 'All 42 holes filled with no four in a row.';
+  const order = w === 1 ? [1, 0] : [0, 1];
+  $('vList').innerHTML = order.map(function (p, k) {
+    return '<li class="vrow pc' + CCOL[p] + (p === w ? ' first' : '') + '"><span class="rk">' + (w < 0 ? 1 : k + 1) + '</span>' +
+      '<span class="tab">' + (C.cfg.types[p] === 'human' ? ICON.human : ICON.bot) + '</span>' +
+      '<span class="nm">P' + (p + 1) + '<small>' + KIND[C.cfg.types[p]] + '</small></span><span class="pts">' + C.tally[p] + '</span></li>';
+  }).join('');
+  $('vNote').hidden = false;
+  $('vNote').textContent = 'The number is games won' + (C.tally[2] ? ', with ' + (C.tally[2] === 1 ? '1 draw.' : C.tally[2] + ' draws.') : '.') + ' Play again and P' + (2 - C.first) + ' goes first.';
+  box.classList.add('show');
+}
+function cStart(saved, next) {                      /* next: the finished game whose score carries on */
+  GEN++; cancelPend(); stopTimer(); hideVictory(); closeNums();
+  clearInterval(pc.id); pc.on = false; pc.sec = -1; fspin = 0; lspin = 0;
+  G = null; P = null; F = null; L = null; APP = 'c4'; pcfg.game = 'c4';
+  showBoard('c'); $('clock').classList.remove('low');
+  C = (saved && cLoad(saved)) || (next ? cFresh({ types: next.cfg.types.slice() }, 1 - next.first, next.tally.slice()) : cFresh({ types: ccfg.types.slice() }, 0, null));
+  chover = 3;
+  cBuild(); cBadges(); cDraw();
+  if (C.over) cRender(); else cTurn();
+  csave();
 }
 
 /* ---------- fitting the screen ---------- */
@@ -3492,17 +3862,20 @@ function start(data) {
   psvg = $('psvg'); pBase = $('pBase'); pCells = $('pCells'); pMarks = $('pMarks'); pInk = $('pInk'); pTok = $('pTok');
   fsvg = $('fsvg'); fBase = $('fBase'); fMarks = $('fMarks'); fTok = $('fTok'); fDie = $('fDie');
   lsvg = $('lsvg'); lBase = $('lBase'); lTok = $('lTok'); lDie = $('lDie');
+  csvg = $('csvg'); cDisc = $('cDisc'); cFrame = $('cFrame'); cTop = $('cTop');
+  try { const c = JSON.parse(localStorage.getItem(CCFG_KEY) || 'null'); if (validCcfg(c)) ccfg = c; } catch (e) {}
   try { const c = JSON.parse(localStorage.getItem(SCFG_KEY) || 'null'); if (validScfg(c) && c.types.length === 4) scfg = c; } catch (e) {}
   try { const c = JSON.parse(localStorage.getItem(FCFG_KEY) || 'null'); if (validFcfg(c) && c.types.length === 4) fcfg = c; } catch (e) {}
   try { const c = JSON.parse(localStorage.getItem(CFG_KEY) || 'null'); if (validCfg(c) && c.types.length === 4) { cfg = c; if (cfg.rule !== 'ii') cfg.rule = 'classic'; } } catch (e) {}
   buildMenu(); syncMute();
 
-  $('board').addEventListener('click', function (ev) { if (APP === 'walls') onBoardTap(ev); else if (APP === 'fly') fTap(ev); else if (APP === 'snakes') lTap(); else pTap(ev); });
+  $('board').addEventListener('click', function (ev) { if (APP === 'walls') onBoardTap(ev); else if (APP === 'fly') fTap(ev); else if (APP === 'snakes') lTap(); else if (APP === 'c4') cTap(ev); else pTap(ev); });
+  $('board').addEventListener('pointermove', function (ev) { if (APP === 'c4' && ev.pointerType === 'mouse') cHover(ev); });
   $('board').addEventListener('contextmenu', function (e) { e.preventDefault(); });
-  $('btnUndo').addEventListener('click', function () { sfx.unlock(); if (APP === 'walls') undo(); else pUndo(); });
+  $('btnUndo').addEventListener('click', function () { sfx.unlock(); if (APP === 'walls') undo(); else if (APP === 'c4') cUndo(); else pUndo(); });
   $('btnAct').addEventListener('click', function () { sfx.unlock(); if (APP === 'fly') fAct(); else if (APP === 'snakes') lAct(); else pAct(); });
   $('btnRandom').addEventListener('click', function () { sfx.unlock(); randomize(); });
-  $('btnResults').addEventListener('click', function () { sfx.select(); if (APP === 'walls') showVictory(); else if (APP === 'fly') fResult(); else if (APP === 'snakes') lResult(); else pResult(); });
+  $('btnResults').addEventListener('click', function () { sfx.select(); if (APP === 'walls') showVictory(); else if (APP === 'fly') fResult(); else if (APP === 'snakes') lResult(); else if (APP === 'c4') cResult(); else pResult(); });
   $('btnNew').addEventListener('click', function () { sfx.select(); buzz(10); hideVictory(); closeNums(); pcfg.game = APP; syncMenu(); openSheet('menu'); });
   $('btnHelp').addEventListener('click', function () { sfx.select(); buzz(10); syncHelp(); openSheet('help'); });
   $('btnHelpX').addEventListener('click', function () { closeSheet('help'); });
@@ -3510,11 +3883,12 @@ function start(data) {
   $('btnBack').addEventListener('click', function () { closeSheet('menu'); });
   $('btnStart').addEventListener('click', function () {
     saveApp();
-    if (pcfg.game === 'walls') { pLeave(); saveCfg(); newGame(); } else if (pcfg.game === 'fly') { saveFcfg(); fStart(null); } else if (pcfg.game === 'snakes') { saveScfg(); lStart(null); } else pStart(pcfg.game, null);
+    if (pcfg.game === 'walls') { pLeave(); saveCfg(); newGame(); } else if (pcfg.game === 'fly') { saveFcfg(); fStart(null); } else if (pcfg.game === 'snakes') { saveScfg(); lStart(null); } else if (pcfg.game === 'c4') { saveCcfg(); cStart(null, null); } else pStart(pcfg.game, null);
     closeSheet('menu'); sfx.place(); buzz(15);
   });
   $('btnMute').addEventListener('click', function () { sfx.setMuted(!sfx.muted); syncMute(); sfx.select(); buzz(10); });
   $('btnAgain').addEventListener('click', function () {
+    if (APP === 'c4') { buzz(15); cStart(null, C); return; }
     if (APP === 'snakes') { buzz(15); scfg = { np: L.cfg.np, types: L.cfg.types.concat(scfg.types.slice(L.cfg.np)), exact: L.cfg.exact }; lStart(null); return; }
     if (APP === 'fly') { buzz(15); fcfg = { np: F.cfg.np, types: F.cfg.types.concat(fcfg.types.slice(F.cfg.np)), planes: F.cfg.planes, take: F.cfg.take }; fStart(null); return; }
     if (APP !== 'walls') { buzz(15); pAgain(); return; }
@@ -3536,7 +3910,7 @@ function start(data) {
     if (e.key !== 'Escape') return;
     if (isOpen('nums')) closeNums();
     else if (isOpen('help')) closeSheet('help');
-    else if (isOpen('menu') && (APP === 'walls' ? G && !G.demo : APP === 'fly' ? !!F : APP === 'snakes' ? !!L : !!P)) closeSheet('menu');
+    else if (isOpen('menu') && (APP === 'walls' ? G && !G.demo : APP === 'fly' ? !!F : APP === 'snakes' ? !!L : APP === 'c4' ? !!C : !!P)) closeSheet('menu');
     else hideVictory();
   });
   document.addEventListener('touchmove', function (e) {
@@ -3559,7 +3933,11 @@ function start(data) {
   if (data && data.app) { app = data.app; puzzle = data.puzzle || null; }       /* a hot reload brings its own state */
   else if (data && data.v === 1) app = null;
   if (validApp(app)) pcfg = { game: app.game, kmode: app.kmode, ksize: app.ksize, mmode: app.mmode };
-  if (pcfg.game === 'snakes') {
+  if (pcfg.game === 'c4') {
+    let cs = data && data.c4 ? data.c4 : null;
+    if (!cs) try { cs = JSON.parse(localStorage.getItem(C4_KEY) || 'null'); } catch (e) {}
+    cStart(cs, null);
+  } else if (pcfg.game === 'snakes') {
     let ls = data && data.snakes ? data.snakes : null;
     if (!ls) try { ls = JSON.parse(localStorage.getItem(SNL_KEY) || 'null'); } catch (e) {}
     lStart(ls);
@@ -3578,7 +3956,7 @@ const hot = window.claude && window.claude.hot;
 try {
   if (hot && hot.snapshot) hot.snapshot(function () {
     const s = snap();
-    s.app = { game: APP, kmode: pcfg.kmode, ksize: pcfg.ksize, mmode: pcfg.mmode }; s.puzzle = psnap(); s.fly = fsnap(); s.snakes = lsnap();
+    s.app = { game: APP, kmode: pcfg.kmode, ksize: pcfg.ksize, mmode: pcfg.mmode }; s.puzzle = psnap(); s.fly = fsnap(); s.snakes = lsnap(); s.c4 = csnap();
     return s;
   });
 } catch (e) {}
